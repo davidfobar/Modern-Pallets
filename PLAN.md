@@ -4,7 +4,7 @@ This mod adds wooden pallets that pack 2× an item's stack size into a single sl
 
 ## Requirements
 
-- **Empty pallet:** made from 5 wood; stacks to 10. Can be hand-crafted.
+- **Empty pallet:** made from 5 treated wood (Pyanodons) or 5 wood (without Pyanodons, which has no treated wood); stacks to 10. Can be hand-crafted.
 - **Filled pallet:** holds 2× the item's stack size. Stacks to 1 in inventories and carries 1 per belt slot.
 - **Craft times:** packing takes 10s and unpacking takes 5s in the packing machine.
 - **No modules:** no module can be inserted into the machine while a packing or unpacking recipe is selected. Beacons are out of scope.
@@ -63,7 +63,7 @@ The optional ones only control load order:
 
 - **Crafting category `pallet-packing`.** The player character doesn't have this category, so nobody can pack or unpack by hand.
 - **Item `pallet` (empty pallet):** stack size 10.
-- **Recipe `pallet`:** 5 wood → 1 pallet. Takes 0.5s, category `crafting`, so it can be hand-crafted or made in any assembler. Starts disabled and unlocks with the tech in section 6.
+- **Recipe `pallet`:** 5 wood → 1 pallet. In data-final-fixes the ingredient is switched to 5 `treated-wood` if that item exists (Pyanodons), after Pyanodons has finished changing recipes. Unpacking still returns plain `wood`. Takes 0.5s, category `crafting`, so it can be hand-crafted or made in any assembler. Starts disabled and unlocks with the tech in section 6.
 - **"Pallets" tab:** item group `pallets`, using `pallet.png` as its icon, with three rows (subgroups):
   - `pallets-empty`: the empty pallet and its recipe
   - `pallets-packing`: filled pallets and packing recipes

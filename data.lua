@@ -52,6 +52,7 @@ data:extend({
     energy_required = 0.5,
     enabled = false, -- unlocked with the packing machine (data-final-fixes.lua)
     ingredients = {
+      -- Swapped to treated-wood in data-final-fixes.lua when it exists.
       { type = "item", name = "wood", amount = 5 },
     },
     results = {

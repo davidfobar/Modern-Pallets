@@ -28,6 +28,13 @@ if not has_category then
   table.insert(machine.crafting_categories, "pallet-packing")
 end
 
+-- Empty pallets are made from treated wood when it exists (Pyanodons),
+-- otherwise from plain wood. Unpacking still returns plain wood.
+local pallet_input = data.raw.item["treated-wood"] and "treated-wood" or "wood"
+data.raw.recipe["pallet"].ingredients = {
+  { type = "item", name = pallet_input, amount = 5 },
+}
+
 -- Scale recipe times so the real time on this machine is exactly 10s / 5s,
 -- without touching the machine's own speed.
 local speed = machine.crafting_speed or 1
