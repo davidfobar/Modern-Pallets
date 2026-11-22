@@ -1,15 +1,14 @@
 {
     "name": "pallets",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "title": "Pallets",
     "author": "dave",
     "factorio_version": "2.1",
-    "description": "Wooden pallets that pack 2× an item's stack size into a single slot. Packing and unpacking only work in the first-tier assembler (Assembler 1, or the Automated Factory MK01 with Pyanodons). Note: upgrading that machine with the upgrade planner clears its pallet recipe.",
+    "description": "Wooden pallets that pack 2x an item's stack size into a single slot. With Pyanodons, a dedicated pallet machine packs and unpacks without setting a recipe (switch modes in its window). Without Pyanodons, only Assembler 1 can pack and unpack; upgrading it with the upgrade planner clears its pallet recipe.",
     "dependencies": [
         "base >= 2.1",
         "? pycoalprocessing",
         "? pypostprocessing",
-        "? cargo_crates",
         "? enable-all-feature-flags"
     ]
 }

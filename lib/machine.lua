@@ -1,0 +1,189 @@
+-- The dedicated pallet machine: one building with two modes. Used when the
+-- active profile sets packing.type = "pallet_machine" (see mod_compat/); the
+-- profile also picks which furnace's graphics it reuses and its build recipe.
+--
+-- Furnaces pick their recipe from what is inserted, but only for recipes with
+-- a single item ingredient. So each mode is its own furnace prototype:
+--   * pallet-machine (pack mode): burner-powered, and the only fuel it accepts
+--     is the empty pallet. One pallet holds exactly one craft's energy, so the
+--     goods are the recipe's single ingredient.
+--   * pallet-machine-unpacker (unpack mode): electric; the filled pallet is the
+--     single ingredient.
+-- control.lua swaps one for the other in place when the player flips the mode
+-- switch in the machine's window.
+--
+-- An entity has only one energy source, so pack mode's electricity need comes
+-- from a hidden electric consumer (pallet-machine-power) on the same spot, the
+-- same size as the machine. control.lua switches the packer off whenever that
+-- consumer isn't getting power.
+
+local icons = require("lib.icons")
+local profile_lib = require("lib.profile")
+local util = require("util")
+
+local M = {}
+
+M.PACKER = "pallet-machine"
+M.UNPACKER = "pallet-machine-unpacker"
+M.POWER = "pallet-machine-power"
+M.PACK_CATEGORY = "pallet-pack"
+M.UNPACK_CATEGORY = "pallet-unpack"
+M.FUEL_CATEGORY = "pallet-fuel"
+
+local ENERGY_WATTS = 100000 -- 100kW
+local CRAFTING_SPEED = 1
+
+M.crafting_speed = CRAFTING_SPEED
+
+-- Fields of the source furnace that don't apply to the pallet machine.
+local STRIP = {
+  "fluid_boxes", "fluid_boxes_off_when_no_fluid_recipe", "next_upgrade", "placeable_by",
+  "effect_receiver", "allowed_effects", "allowed_module_categories", "factoriopedia_simulation",
+  "localised_name", "localised_description", "icon", "icon_size", "icons",
+}
+
+-- First furnace in the list that exists; the electric furnace as a last resort.
+local function base_furnace(graphics_from)
+  for _, name in pairs(graphics_from or {}) do
+    if data.raw.furnace[name] then return data.raw.furnace[name] end
+  end
+  return data.raw.furnace["electric-furnace"]
+end
+
+local function machine_icons(base)
+  local layers
+  if base.icons then
+    layers = table.deepcopy(base.icons)
+  else
+    layers = { { icon = base.icon, icon_size = base.icon_size or 64 } }
+  end
+  layers[#layers + 1] = { icon = icons.PALLET_ICON, icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  return layers
+end
+
+local function make_entity(base, name, categories, result_slots)
+  local e = table.deepcopy(base)
+  for _, key in pairs(STRIP) do e[key] = nil end
+  e.name = name
+  e.icons = machine_icons(base)
+  e.minable = { mining_time = 0.5, result = M.PACKER }
+  e.fast_replaceable_group = "pallet-machine"
+  e.crafting_categories = categories
+  e.crafting_speed = CRAFTING_SPEED
+  e.source_inventory_size = 1
+  e.result_inventory_size = result_slots
+  e.module_slots = 0
+  e.energy_usage = (ENERGY_WATTS / 1000) .. "kW"
+  return e
+end
+
+--- Defines the categories, fuel, entities, item and recipe from the profile's
+--- `packing` settings (graphics_from, recipe). pack_seconds is the packing
+--- time; one empty pallet holds exactly that much energy. Returns false if
+--- there is no furnace to borrow graphics from.
+function M.create(options, pack_seconds)
+  options = options or {}
+  pack_seconds = pack_seconds or 10
+  local base = base_furnace(options.graphics_from)
+  if not base then
+    log("[pallets] no furnace to base the pallet machine on")
+    return false
+  end
+
+  data:extend({
+    { type = "recipe-category", name = M.PACK_CATEGORY },
+    { type = "recipe-category", name = M.UNPACK_CATEGORY },
+    { type = "fuel-category", name = M.FUEL_CATEGORY },
+  })
+
+  -- One empty pallet = the energy for exactly one packing craft.
+  local pallet = data.raw.item["pallet"]
+  pallet.fuel_categories = { M.FUEL_CATEGORY }
+  pallet.fuel_value = (ENERGY_WATTS * pack_seconds / 1000) .. "kJ"
+
+  local packer = make_entity(base, M.PACKER, { M.PACK_CATEGORY }, 1)
+  packer.energy_source = {
+    type = "burner",
+    fuel_categories = { M.FUEL_CATEGORY },
+    effectivity = 1,
+    fuel_inventory_size = 1,
+    emissions_per_minute = { pollution = 1 },
+  }
+
+  -- Show a short hint on the empty input slot instead of the list of every
+  -- item that can be packed.
+  packer.custom_input_slot_tooltip_key = "pallets-gui.packer-input"
+
+  local unpacker = make_entity(base, M.UNPACKER, { M.UNPACK_CATEGORY }, 4)
+  unpacker.energy_source = {
+    type = "electric",
+    usage_priority = "secondary-input",
+    emissions_per_minute = { pollution = 1 },
+  }
+  -- Built, mined and pipetted as the one pallet machine item.
+  unpacker.placeable_by = { item = M.PACKER, count = 1 }
+  unpacker.hidden_in_factoriopedia = true
+  -- Show a short hint on the empty input slot instead of the list of every
+  -- filled pallet that fits there.
+  unpacker.custom_input_slot_tooltip_key = "pallets-gui.unpacker-input"
+
+  -- Hidden electric consumer that gives pack mode its electricity need.
+  -- Same box as the machine (so a pole that reaches the machine powers it),
+  -- but no collision, not selectable, not blueprintable. control.lua sets its
+  -- power draw and buffer at runtime.
+  local power = {
+    type = "electric-energy-interface",
+    name = M.POWER,
+    localised_name = { "entity-name." .. M.PACKER },
+    icons = machine_icons(base),
+    flags = {
+      "not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable",
+      "not-selectable-in-game", "not-upgradable", "no-copy-paste", "not-in-kill-statistics",
+    },
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    selectable_in_game = false,
+    collision_box = table.deepcopy(base.collision_box),
+    collision_mask = { layers = {} },
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      buffer_capacity = "100kJ",
+      input_flow_limit = (ENERGY_WATTS * 3 / 1000) .. "kW",
+    },
+    energy_usage = "0kW",
+    energy_production = "0kW",
+    picture = util.empty_sprite(),
+  }
+
+  local ingredients = profile_lib.item_list(options.recipe or { { "iron-plate", 10 } }, "pallet machine recipe")
+
+  data:extend({
+    packer,
+    unpacker,
+    power,
+    {
+      type = "item",
+      name = M.PACKER,
+      icons = machine_icons(base),
+      subgroup = "pallets-empty",
+      order = "b[pallet-machine]",
+      place_result = M.PACKER,
+      stack_size = 10,
+    },
+    {
+      type = "recipe",
+      name = M.PACKER,
+      subgroup = "pallets-empty",
+      order = "b[pallet-machine]",
+      categories = { "crafting" },
+      energy_required = 2,
+      enabled = false,
+      ingredients = ingredients,
+      results = { { type = "item", name = M.PACKER, amount = 1 } },
+    },
+  })
+  return true
+end
+
+return M

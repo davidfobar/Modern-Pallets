@@ -1,11 +1,14 @@
--- Rules for which items get a pallet.
+-- Rules for which items get a pallet. Mod-specific exclusions live in the
+-- blacklist files in mod_compat/ (see lib/blacklist.lua).
+
+local blacklist = require("lib.blacklist")
 
 local M = {}
 
 -- Item types that are scanned. "tool" (science packs) is deliberately absent.
 M.item_types = { "item", "ammo", "capsule", "module", "repair-tool" }
 
--- 2 × stack_size must fit in a recipe amount (uint16).
+-- 2x stack_size must fit in a recipe amount (uint16).
 local MAX_RECIPE_AMOUNT = 65535
 
 local function has_flag(flags, flag)
@@ -49,12 +52,13 @@ end
 local function excluded_name(name)
   return name == "pallet"
     or name:find("^pallet%-of%-") ~= nil
-    or name:find("^cargo%-crate%-") ~= nil
 end
 
 --- Returns a sorted list of item prototypes that should get a pallet.
 function M.eligible_items()
   local lab_inputs = collect_lab_inputs()
+  local blocked = blacklist.load()
+  local blocked_count = 0
   local result = {}
 
   for _, item_type in pairs(M.item_types) do
@@ -73,11 +77,19 @@ function M.eligible_items()
         and not excluded_name(name)
         and 2 * stack_size <= MAX_RECIPE_AMOUNT
 
+      if eligible and blacklist.blocks(blocked, item, item_type) then
+        eligible = false
+        blocked_count = blocked_count + 1
+      end
+
       if eligible then
         result[#result + 1] = item
       end
     end
   end
+
+  log("[pallets] blacklists applied: " .. (#blocked.files > 0 and table.concat(blocked.files, ", ") or "none")
+    .. "; " .. blocked_count .. " otherwise-eligible items blocked")
 
   table.sort(result, function(a, b) return a.name < b.name end)
   return result

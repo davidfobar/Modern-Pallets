@@ -50,9 +50,10 @@ data:extend({
     name = "pallet",
     categories = { "crafting" },
     energy_required = 0.5,
-    enabled = false, -- unlocked with the packing machine (data-final-fixes.lua)
+    enabled = false,
     ingredients = {
-      -- Swapped to treated-wood in data-final-fixes.lua when it exists.
+      -- Placeholder: data-final-fixes.lua sets the ingredients from the
+      -- active profile's pallet_ingredients (mod_compat/).
       { type = "item", name = "wood", amount = 5 },
     },
     results = {

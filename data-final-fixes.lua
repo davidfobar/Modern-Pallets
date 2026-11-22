@@ -1,66 +1,82 @@
 local eligibility = require("lib.eligibility")
 local icons = require("lib.icons")
+local pallet_machine = require("lib.machine")
+local profile_lib = require("lib.profile")
 
-local PACK_SECONDS = 10
-local UNPACK_SECONDS = 5
+-- Real craft times on the packing machine (startup settings, settings.lua).
+local PACK_SECONDS = settings.startup["pallets-pack-seconds"].value
+local UNPACK_SECONDS = settings.startup["pallets-unpack-seconds"].value
+
+-- Everything mod-specific comes from the active profile (mod_compat/).
+local profile = profile_lib.load()
+log("[pallets] profile: " .. profile.name)
 
 ---------------------------------------------------------------------------
 -- Packing machine
+--
+-- "pallet_machine": the dedicated pallet machine (lib/machine.lua), a furnace
+--                   that needs no recipe set and burns empty pallets as fuel.
+-- "assembler":      an existing assembling machine gets the "pallet-packing"
+--                   category, and a recipe is set per item.
 ---------------------------------------------------------------------------
 
-local machines = data.raw["assembling-machine"]
-local is_py = machines["automated-factory-mk01"] ~= nil
-local machine_name = is_py and "automated-factory-mk01" or "assembling-machine-1"
-local machine = machines[machine_name]
+local uses_pallet_machine = profile.packing.type == "pallet_machine"
+local speed, pack_category, unpack_category, machine_name
 
-if not machine then
-  log("[pallets] packing machine '" .. machine_name .. "' not found; no pallets generated")
-  return
+if uses_pallet_machine then
+  -- Create the dedicated pallet machine.
+  if not pallet_machine.create(profile.packing, PACK_SECONDS) then return end
+  speed = pallet_machine.crafting_speed
+  pack_category = pallet_machine.PACK_CATEGORY
+  unpack_category = pallet_machine.UNPACK_CATEGORY
+  machine_name = pallet_machine.PACKER
+else
+  machine_name = profile.packing.machine
+  local machine = data.raw["assembling-machine"][machine_name]
+  if not machine then
+    log("[pallets] packing machine '" .. tostring(machine_name) .. "' not found; no pallets generated")
+    return
+  end
+  -- Only this machine gets the category; the character never does.
+  machine.crafting_categories = machine.crafting_categories or {}
+  local has_category = false
+  for _, category in pairs(machine.crafting_categories) do
+    if category == "pallet-packing" then has_category = true end
+  end
+  if not has_category then
+    table.insert(machine.crafting_categories, "pallet-packing")
+  end
+  speed = machine.crafting_speed or 1
+  pack_category = "pallet-packing"
+  unpack_category = "pallet-packing"
 end
 
--- Only this machine gets the category; the character never does.
-machine.crafting_categories = machine.crafting_categories or {}
-local has_category = false
-for _, category in pairs(machine.crafting_categories) do
-  if category == "pallet-packing" then has_category = true end
+-- What an empty pallet is made from. Falls back to the vanilla default if
+-- none of the profile's ingredients exist.
+local pallet_ingredients = profile_lib.item_list(profile.pallet_ingredients, "pallet_ingredients")
+if #pallet_ingredients == 0 then
+  pallet_ingredients = profile_lib.item_list(profile_lib.DEFAULTS.pallet_ingredients, "pallet_ingredients")
 end
-if not has_category then
-  table.insert(machine.crafting_categories, "pallet-packing")
-end
+data.raw.recipe["pallet"].ingredients = pallet_ingredients
 
--- Empty pallets are made from treated wood when it exists (Pyanodons),
--- otherwise from plain wood. Unpacking still returns plain wood.
-local pallet_input = data.raw.item["treated-wood"] and "treated-wood" or "wood"
-data.raw.recipe["pallet"].ingredients = {
-  { type = "item", name = pallet_input, amount = 5 },
-}
+-- Keep the empty pallet recipe in the Pallets tab's first row, next to the
+-- pallet machine. Some mods move every existing recipe into other rows in
+-- their own data-final-fixes (Pyanodons' "extended recipe signals" setting
+-- does), and this runs after them.
+data.raw.recipe["pallet"].subgroup = "pallets-empty"
+data.raw.recipe["pallet"].order = "a[pallet]"
 
--- Scale recipe times so the real time on this machine is exactly 10s / 5s,
--- without touching the machine's own speed.
-local speed = machine.crafting_speed or 1
+-- Scale recipe times so the real time on the packing machine is exactly
+-- 10s / 5s, without touching the machine's own speed.
 local pack_energy = PACK_SECONDS * speed
 local unpack_energy = UNPACK_SECONDS * speed
 
----------------------------------------------------------------------------
--- Unpack extras
----------------------------------------------------------------------------
-
-local function unpack_extras()
-  if is_py and data.raw.item["wood"] then
-    -- One shared roll: exactly one of these is given per unpack.
-    return {
-      { type = "item", name = "pallet", amount = 1, shared_probability = { min = 0, max = 0.5 } },
-      { type = "item", name = "wood", amount = 2, shared_probability = { min = 0.5, max = 1 } },
-    }
-  end
-  return {
-    { type = "item", name = "pallet", amount = 1 },
-  }
-end
+-- What comes back on top of the goods when unpacking.
+local unpack_extras = profile_lib.unpack_results(profile.unpack_returns)
 
 -- Settings shared by every pack and unpack recipe.
-local function apply_common(recipe)
-  recipe.categories = { "pallet-packing" }
+local function apply_common(recipe, category)
+  recipe.categories = { category }
   recipe.enabled = false
   recipe.allowed_module_categories = {}
   recipe.allow_speed = false
@@ -111,27 +127,34 @@ for _, item in pairs(eligibility.eligible_items()) do
     auto_recycle = false,
   }
 
+  -- The pallet machine burns the empty pallet as fuel, so the goods are the
+  -- only ingredient (furnaces need a single item ingredient).
+  local pack_ingredients = {
+    { type = "item", name = name, amount = count, ignored_by_stats = count },
+  }
+  if not uses_pallet_machine then
+    table.insert(pack_ingredients, 1, { type = "item", name = "pallet", amount = 1 })
+  end
+
   new_prototypes[#new_prototypes + 1] = apply_common({
     type = "recipe",
     name = "pallet-pack-" .. name,
     localised_name = { "recipe-name.pallet-pack", count_str, item_ln },
+    localised_description = uses_pallet_machine and { "recipe-description.pallet-pack-machine" } or nil,
     subgroup = "pallets-packing",
     order = order,
     energy_required = pack_energy,
-    ingredients = {
-      { type = "item", name = "pallet", amount = 1 },
-      { type = "item", name = name, amount = count, ignored_by_stats = count },
-    },
+    ingredients = pack_ingredients,
     results = {
       { type = "item", name = filled_name, amount = 1 },
     },
-  })
+  }, pack_category)
 
   local unpack_results = {
     { type = "item", name = name, amount = count, ignored_by_stats = count },
   }
-  for _, extra in pairs(unpack_extras()) do
-    unpack_results[#unpack_results + 1] = extra
+  for _, extra in pairs(unpack_extras) do
+    unpack_results[#unpack_results + 1] = table.deepcopy(extra)
   end
 
   new_prototypes[#new_prototypes + 1] = apply_common({
@@ -146,7 +169,7 @@ for _, item in pairs(eligibility.eligible_items()) do
       { type = "item", name = filled_name, amount = 1 },
     },
     results = unpack_results,
-  })
+  }, unpack_category)
 
   new_recipe_names[#new_recipe_names + 1] = "pallet-pack-" .. name
   new_recipe_names[#new_recipe_names + 1] = "pallet-unpack-" .. name
@@ -160,19 +183,22 @@ log("[pallets] packing machine: " .. machine_name .. " (speed " .. speed .. "), 
   .. (#new_recipe_names / 2) .. " items palletized")
 
 ---------------------------------------------------------------------------
--- Unlocks
+-- Unlocks: with the tech that unlocks the profile's unlock_with machine
+-- (default: the packing assembler itself).
 ---------------------------------------------------------------------------
 
--- Recipes that build the machine: same name, or producing an item that places it.
+local unlock_anchor = profile.unlock_with or machine_name
+
+-- Recipes that build the anchor machine: same name, or producing an item that places it.
 local function machine_recipes()
-  local placing_items = { [machine_name] = true }
+  local placing_items = { [unlock_anchor] = true }
   for _, item_type in pairs(eligibility.item_types) do
     for name, item in pairs(data.raw[item_type] or {}) do
-      if item.place_result == machine_name then placing_items[name] = true end
+      if item.place_result == unlock_anchor then placing_items[name] = true end
     end
   end
 
-  local names = { [machine_name] = true }
+  local names = { [unlock_anchor] = true }
   for recipe_name, recipe in pairs(data.raw.recipe) do
     for _, result in pairs(recipe.results or {}) do
       if result.type == "item" and placing_items[result.name] then
@@ -203,15 +229,23 @@ end
 
 local tech = find_unlock_tech()
 
+-- Visible unlocks: the empty pallet, plus the pallet machine when used.
+local visible_unlocks = { "pallet" }
+if uses_pallet_machine then visible_unlocks[#visible_unlocks + 1] = pallet_machine.PACKER end
+
 if tech then
   tech.effects = tech.effects or {}
-  table.insert(tech.effects, { type = "unlock-recipe", recipe = "pallet" })
+  for _, recipe_name in pairs(visible_unlocks) do
+    table.insert(tech.effects, { type = "unlock-recipe", recipe = recipe_name })
+  end
   for _, recipe_name in pairs(new_recipe_names) do
     table.insert(tech.effects, { type = "unlock-recipe", recipe = recipe_name, hidden = true })
   end
   log("[pallets] recipes unlocked by technology '" .. tech.name .. "'")
 else
-  data.raw.recipe["pallet"].enabled = true
+  for _, recipe_name in pairs(visible_unlocks) do
+    data.raw.recipe[recipe_name].enabled = true
+  end
   for _, recipe_name in pairs(new_recipe_names) do
     data.raw.recipe[recipe_name].enabled = true
   end
