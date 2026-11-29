@@ -2,7 +2,7 @@
 -- control stage (control.lua). No data.raw access, so both stages can load it.
 
 return {
-  -- The dedicated pallet machine's prototypes.
+  -- The pallet machine's prototypes.
   PACKER = "pallet-machine",
   UNPACKER = "pallet-machine-unpacker",
   POWER = "pallet-machine-power",

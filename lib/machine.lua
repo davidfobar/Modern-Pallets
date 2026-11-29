@@ -213,10 +213,9 @@ function M.create(recipe, pack_seconds, pack_slots, unpack_slots)
   unpacker.custom_input_slot_tooltip_key = "pallets-gui.unpacker-input"
 
   -- Hidden electric consumer that gives pack mode its electricity need.
-  -- Same box as the machine (so a pole that reaches the machine powers it);
-  -- control.lua creates it facing the machine's way and turns it when the
-  -- machine is rotated. No collision, not selectable, not blueprintable.
-  -- control.lua sets its power draw and buffer size at runtime.
+  -- Same box as the machine (so a pole that reaches the machine powers it).
+  -- No collision, not selectable, not blueprintable. control.lua places and
+  -- turns it with the machine, and sets its power draw and buffer size.
   local power = {
     type = "electric-energy-interface",
     name = constants.POWER,

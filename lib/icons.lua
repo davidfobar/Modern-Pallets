@@ -1,4 +1,5 @@
--- Builds the composite icons for filled pallets and unpack recipes.
+-- Builds the composite icons for filled pallets, unpack recipes and the
+-- pallet deconstruction recipe.
 --
 -- Icon layers in 2.x live in a 64px "expected icon size" space: a layer with
 -- scale s and icon_size n is drawn n*s px wide, where 32/n fills the icon.

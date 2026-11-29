@@ -3,7 +3,7 @@ local icons = require("lib.icons")
 local pallet_machine = require("lib.machine")
 local profile_lib = require("lib.profile")
 
--- Real craft times on the packing machine (startup settings, settings.lua).
+-- Real craft times on the pallet machine (startup settings, settings.lua).
 local PACK_SECONDS = settings.startup["pallets-pack-seconds"].value
 local UNPACK_SECONDS = settings.startup["pallets-unpack-seconds"].value
 -- How many full stacks of the item one pallet holds.
