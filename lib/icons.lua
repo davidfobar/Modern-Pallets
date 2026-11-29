@@ -83,10 +83,8 @@ end
 --- lower-right corner.
 function M.deconstruct_recipe(material)
   local icons = { { icon = M.PALLET_ICON, icon_size = 64 }, arrow() }
-  if material then
-    for _, layer in pairs(transformed_layers(material, 0.4, { 8, 8 })) do
-      icons[#icons + 1] = layer
-    end
+  for _, layer in pairs(transformed_layers(material, 0.4, { 8, 8 })) do
+    icons[#icons + 1] = layer
   end
   return icons
 end

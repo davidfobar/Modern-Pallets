@@ -21,8 +21,7 @@ local unpack_extras = profile_lib.unpack_results(profile.unpack_returns)
 -- many filled pallets fill one wagon. The pallet machine buffers a wagon's
 -- worth on each side: the packer packs between trains and holds a full load,
 -- the unpacker accepts a full load (see unpack_overload below).
-local base_wagon = data.raw["cargo-wagon"]["cargo-wagon"]
-local WAGON_SLOTS = base_wagon and base_wagon.inventory_size or 40
+local WAGON_SLOTS = data.raw["cargo-wagon"]["cargo-wagon"].inventory_size
 
 -- The pallet machine (lib/machine.lua). The packer gets one output slot per
 -- filled pallet in a wagon. The unpacker needs one output slot per stack of
@@ -175,9 +174,7 @@ for _, item in pairs(eligibility.eligible_items(STACKS)) do
   new_recipe_names[#new_recipe_names + 1] = "pallet-unpack-" .. name
 end
 
-if #new_prototypes > 0 then
-  data:extend(new_prototypes)
-end
+data:extend(new_prototypes)
 
 log("[pallets] " .. (#new_recipe_names / 2) .. " items palletized")
 
