@@ -79,6 +79,17 @@ data.raw.recipe["pallet"].order = "a[pallet]"
 local pack_energy = PACK_SECONDS * speed
 local unpack_energy = UNPACK_SECONDS * speed
 
+-- Unpack recipes let inserters fill the machine's input with up to a cargo
+-- wagon's worth of filled pallets plus a few spare, so a train can unload
+-- straight into the machines. Filled pallets stack to 1, but a crafting
+-- machine's input slot holds as many as the recipe's overload_multiplier
+-- allows (plus the default inserter overload bonus). Sized from the base
+-- cargo wagon only (40 slots in vanilla, 20 with Pyanodons), not bigger
+-- modded wagons.
+local UNPACK_BUFFER_SPARE = 5
+local base_wagon = data.raw["cargo-wagon"]["cargo-wagon"]
+local unpack_overload = (base_wagon and base_wagon.inventory_size or 40) + UNPACK_BUFFER_SPARE
+
 -- Settings shared by every pack and unpack recipe.
 local function apply_common(recipe, category)
   recipe.categories = { category }
@@ -170,6 +181,7 @@ for _, item in pairs(eligibility.eligible_items(STACKS)) do
     subgroup = "pallets-unpacking",
     order = order,
     energy_required = unpack_energy,
+    overload_multiplier = unpack_overload,
     ingredients = {
       { type = "item", name = filled_name, amount = 1 },
     },
