@@ -1,6 +1,4 @@
--- Mode switch and pack-mode electricity for the dedicated pallet machine
--- (only present when the active profile uses it; otherwise this does nothing
--- and registers no events).
+-- Mode switch and pack-mode electricity for the pallet machine.
 --
 -- The machine is two furnace prototypes (pack / unpack) that look identical.
 -- A switch anchored to the furnace window swaps one for the other in place.
@@ -17,10 +15,6 @@ local OTHER = { [PACKER] = UNPACKER, [UNPACKER] = PACKER }
 
 local FRAME = "pallets_mode_frame"
 local SWITCH = "pallets_mode_switch"
-
--- Without the pallet machine (it couldn't be created), there is nothing for
--- this script to do.
-if not prototypes.entity[PACKER] then return end
 
 ---------------------------------------------------------------------------
 -- Pack-mode electricity
@@ -54,15 +48,10 @@ local NO_POWER_STATUS = {
   label = { "pallets-gui.no-power" },
 }
 
-local function tracked()
-  storage.machines = storage.machines or {}
-  return storage.machines
-end
-
 -- The consumer has the machine's footprint, so it must face the same way.
 local function create_power(machine)
   local power = machine.surface.find_entity(POWER, machine.position)
-  if not (power and power.valid) then
+  if not power then
     power = machine.surface.create_entity({
       name = POWER,
       position = machine.position,
@@ -83,7 +72,7 @@ end
 local function attach_power(machine)
   if not (machine and machine.valid and machine.name == PACKER) then return end
   local registration = script.register_on_object_destroyed(machine)
-  local machines = tracked()
+  local machines = storage.machines
   if machines[registration] and machines[registration].power.valid then return end
   -- Off (and drawing nothing) until the first check sees power.
   machine.disabled_by_script = true
@@ -115,7 +104,7 @@ local function shift_output(machine)
 end
 
 script.on_nth_tick(CHECK_TICKS, function()
-  local machines = tracked()
+  local machines = storage.machines
   for registration, record in pairs(machines) do
     if not record.machine.valid then
       if record.power.valid then record.power.destroy() end
@@ -129,7 +118,7 @@ script.on_nth_tick(CHECK_TICKS, function()
 end)
 
 script.on_event(defines.events.on_object_destroyed, function(event)
-  local machines = tracked()
+  local machines = storage.machines
   local record = machines[event.registration_number]
   if record then
     if record.power.valid then record.power.destroy() end
@@ -145,7 +134,7 @@ end
 local function on_turned(event)
   local machine = event.entity
   if not (machine and machine.valid and machine.name == PACKER) then return end
-  local record = tracked()[script.register_on_object_destroyed(machine)]
+  local record = storage.machines[script.register_on_object_destroyed(machine)]
   if record and record.power.valid then
     record.power.direction = machine.direction
   else
@@ -305,16 +294,8 @@ local function get_frame(player)
   return frame
 end
 
-local function find_switch(frame)
-  for _, child in pairs(frame.children) do
-    if child.name == SWITCH then return child end
-    local found = find_switch(child)
-    if found then return found end
-  end
-end
-
 local function sync_switch(player, entity)
-  local switch = find_switch(get_frame(player))
+  local switch = get_frame(player).children[1][SWITCH]
   switch.switch_state = entity.name == PACKER and "left" or "right"
 end
 

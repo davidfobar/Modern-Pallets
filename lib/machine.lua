@@ -30,8 +30,6 @@ local sounds = require("__base__.prototypes.entity.sounds")
 local M = {}
 
 M.PACKER = constants.PACKER
-M.UNPACKER = constants.UNPACKER
-M.POWER = constants.POWER
 M.PACK_CATEGORY = "pallet-pack"
 M.UNPACK_CATEGORY = "pallet-unpack"
 
@@ -201,7 +199,7 @@ function M.create(recipe, pack_seconds, pack_slots, unpack_slots)
   -- item that can be packed.
   packer.custom_input_slot_tooltip_key = "pallets-gui.packer-input"
 
-  local unpacker = make_entity(M.UNPACKER, { M.UNPACK_CATEGORY }, unpack_slots)
+  local unpacker = make_entity(constants.UNPACKER, { M.UNPACK_CATEGORY }, unpack_slots)
   unpacker.energy_source = {
     type = "electric",
     usage_priority = "secondary-input",
@@ -221,7 +219,7 @@ function M.create(recipe, pack_seconds, pack_slots, unpack_slots)
   -- control.lua sets its power draw and buffer size at runtime.
   local power = {
     type = "electric-energy-interface",
-    name = M.POWER,
+    name = constants.POWER,
     localised_name = { "entity-name." .. M.PACKER },
     icons = machine_icons(),
     flags = {
