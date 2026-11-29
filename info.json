@@ -4,7 +4,7 @@
     "title": "Pallets",
     "author": "dave",
     "factorio_version": "2.1",
-    "description": "Wooden pallets that pack a full stack of an item (or several, set in the startup settings) into a single slot. A dedicated pallet machine packs and unpacks without setting a recipe (switch modes in its window). It burns one empty pallet per pallet packed, holds a full cargo wagon of packed pallets between trains, and takes a full wagon load for unpacking.",
+    "description": "I wanted to use pallets to speed train loading and unloading. Pallets does just that, but requires a small amount of additional logistics management.",
     "dependencies": [
         "base >= 2.1",
         "? pycoalprocessing",

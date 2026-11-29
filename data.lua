@@ -46,8 +46,7 @@ data:extend({
     energy_required = 0.5,
     enabled = false,
     ingredients = {
-      -- Placeholder: data-final-fixes.lua sets the ingredients from the
-      -- active profile's pallet_ingredients (mod_compat/).
+      -- Placeholder: data-final-fixes.lua sets the ingredients if a different mod profile is active (from mod_compat/).
       { type = "item", name = "wood", amount = 5 },
     },
     results = {
