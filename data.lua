@@ -1,13 +1,14 @@
 local PALLET_ICON = require("lib.icons").PALLET_ICON
 
 data:extend({
-  -- "Pallets" crafting tab
+  -- "Pallets" crafting tab, with the pallet machine's forklift
+  -- (blender/render_icon.py) at tab size.
   {
     type = "item-group",
     name = "pallets",
     order = "zz",
-    icon = PALLET_ICON,
-    icon_size = 64,
+    icon = "__pallets__/graphics/item-group/pallets.png",
+    icon_size = 128,
   },
   {
     type = "item-subgroup",

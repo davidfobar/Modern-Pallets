@@ -11,7 +11,9 @@ it carries, on its own (the rest of the dock is hidden; the .blend is not
 saved). The whole 3x6 dock shrinks to an unreadable strip at icon sizes, the
 forklift with its load still reads at 32 px. The second crops and centres the
 render and writes a 64 px icon with its mipmaps (64, 32, 16, 8 side by side,
-120x64), the same layout as graphics/icons/pallet.png.
+120x64), the same layout as graphics/icons/pallet.png. It also writes the
+Pallets crafting-menu tab icon (graphics/item-group/pallets.png): the same
+picture at 128 px plus a 64 px mipmap (192x128), like vanilla's tab icons.
 """
 import math
 import os
@@ -23,8 +25,10 @@ YAW, ELEVATION = 240, 35          # camera: degrees; forks and pallet face the v
 SUN_TILT = 30                     # degrees from straight down
 MARGIN = 0.03                     # empty border, as a fraction of the icon
 MIPS = (64, 32, 16, 8)
+GROUP_MIPS = (128, 64)
 MOD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(MOD_DIR, "graphics", "icons", "pallet-machine.png")
+GROUP_OUT = os.path.join(MOD_DIR, "graphics", "item-group", "pallets.png")
 
 
 def shown(name):
@@ -90,14 +94,22 @@ def post(src):
     square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     square.alpha_composite(im, ((side - im.width) // 2, (side - im.height) // 2))
 
-    sheet = Image.new("RGBA", (sum(MIPS), MIPS[0]), (0, 0, 0, 0))
+    write_mips(square, MIPS, OUT)
+    write_mips(square, GROUP_MIPS, GROUP_OUT)
+
+
+def write_mips(square, sizes, out):
+    """Writes the picture at each size, side by side, largest first."""
+    from PIL import Image
+
+    sheet = Image.new("RGBA", (sum(sizes), sizes[0]), (0, 0, 0, 0))
     x = 0
-    for size in MIPS:
+    for size in sizes:
         sheet.alpha_composite(square.resize((size, size), Image.LANCZOS), (x, 0))
         x += size
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    sheet.save(OUT, optimize=True)
-    print("wrote", os.path.normpath(OUT))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    sheet.save(out, optimize=True)
+    print("wrote", os.path.normpath(out))
 
 
 if __name__ == "__main__":
