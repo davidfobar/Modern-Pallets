@@ -45,10 +45,7 @@ data:extend({
     categories = { "crafting" },
     energy_required = 0.5,
     enabled = false,
-    ingredients = {
-      -- Placeholder: data-final-fixes.lua sets the ingredients if a different mod profile is active (from mod_compat/).
-      { type = "item", name = "wood", amount = 5 },
-    },
+    ingredients = {}, -- set by data-final-fixes.lua from the active profile
     results = {
       { type = "item", name = "pallet", amount = 1 },
     },
