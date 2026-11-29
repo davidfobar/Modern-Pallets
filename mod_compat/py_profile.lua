@@ -20,7 +20,7 @@ return {
   --                            packing, and needs electricity.
   packing = {
     type = "pallet_machine",
-    -- Furnace the pallet machine borrows its icon, sounds, health and
+    -- Furnace the pallet machine borrows its sounds, health and
     -- remnants from (first that exists). Its size and graphics are the
     -- pallet machine's own.
     graphics_from = { "barrel-machine-mk01", "electric-furnace" },

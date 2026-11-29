@@ -1,8 +1,9 @@
 -- The dedicated pallet machine: one building with two modes. Used when the
 -- active profile sets packing.type = "pallet_machine" (the vanilla default in
 -- lib/profile.lua, and the Pyanodons profile in mod_compat/); the profile
--- also picks which furnace it borrows its icon, sounds, health and
--- remnants from, and its build recipe.
+-- also picks which furnace it borrows its sounds, health and remnants from,
+-- and its build recipe. The icon is the mod's own
+-- (graphics/icons/pallet-machine.png, from blender/render_icon.py).
 --
 -- The machine is 3x6 tiles facing north (6x3 facing east/west) and can be
 -- rotated. Its graphics (an outdoor loading dock) are in
@@ -142,22 +143,16 @@ local function base_furnace(graphics_from)
   return data.raw.furnace["electric-furnace"]
 end
 
-local function machine_icons(base)
-  local layers
-  if base.icons then
-    layers = table.deepcopy(base.icons)
-  else
-    layers = { { icon = base.icon, icon_size = base.icon_size or 64 } }
-  end
-  layers[#layers + 1] = { icon = icons.PALLET_ICON, icon_size = 64, scale = 0.25, shift = { 8, 8 } }
-  return layers
+-- The mod's own icon, never the base furnace's (blender/render_icon.py).
+local function machine_icons()
+  return { { icon = icons.MACHINE_ICON, icon_size = 64 } }
 end
 
 local function make_entity(base, name, categories, result_slots)
   local e = table.deepcopy(base)
   for _, key in pairs(STRIP) do e[key] = nil end
   e.name = name
-  e.icons = machine_icons(base)
+  e.icons = machine_icons()
   e.minable = { mining_time = 0.5, result = M.PACKER }
   e.fast_replaceable_group = "pallet-machine"
   e.collision_box = COLLISION_BOX
@@ -234,7 +229,7 @@ function M.create(options, pack_seconds, pack_slots, unpack_slots)
     type = "electric-energy-interface",
     name = M.POWER,
     localised_name = { "entity-name." .. M.PACKER },
-    icons = machine_icons(base),
+    icons = machine_icons(),
     flags = {
       "not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable",
       "not-upgradable", "no-copy-paste", "not-in-kill-statistics",
@@ -263,7 +258,7 @@ function M.create(options, pack_seconds, pack_slots, unpack_slots)
     {
       type = "item",
       name = M.PACKER,
-      icons = machine_icons(base),
+      icons = machine_icons(),
       subgroup = "pallets-empty",
       order = "b[pallet-machine]",
       place_result = M.PACKER,
