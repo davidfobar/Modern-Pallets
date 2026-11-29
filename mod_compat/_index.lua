@@ -3,7 +3,7 @@
 --
 -- blacklists: every one that applies is used. Anything any of them blocks
 --             never gets a pallet. Copy py_blacklist.lua to start a new one.
--- profiles:   change how pallets work for a mod set (packing machine, pallet
+-- profiles:   change how pallets work for a mod set (pallet and machine
 --             recipe, unpack returns, unlock). Only one profile is used: the
 --             first one here whose only_with_mods matches. With none, the
 --             vanilla defaults in lib/profile.lua apply. Copy py_profile.lua

@@ -1,8 +1,6 @@
 -- The pallet machine: one building with two modes, which packs and unpacks
--- every pallet. The active profile (lib/profile.lua, mod_compat/) picks which
--- furnace it borrows its sounds, health and remnants from, and its build
--- recipe. The icon is the mod's own
--- (graphics/icons/pallet-machine.png, from blender/render_icon.py).
+-- every pallet. The active profile (lib/profile.lua, mod_compat/) picks its
+-- build recipe; everything else is the same with or without other mods.
 --
 -- The machine is 3x6 tiles facing north (6x3 facing east/west) and can be
 -- rotated. Its graphics (an outdoor loading dock) are in
@@ -26,7 +24,8 @@
 local constants = require("lib.constants")
 local icons = require("lib.icons")
 local profile_lib = require("lib.profile")
-local util = require("util")
+local hit_effects = require("__base__.prototypes.entity.hit-effects")
+local sounds = require("__base__.prototypes.entity.sounds")
 
 local M = {}
 
@@ -44,18 +43,6 @@ local COLLISION_BOX = { { -1.35, -2.85 }, { 1.35, 2.85 } }
 local SELECTION_BOX = { { -1.5, -3 }, { 1.5, 3 } }
 
 local GRAPHICS = "__pallets__/graphics/entity/pallet-machine/"
-
--- Fields of the source furnace that don't apply to the pallet machine: its
--- own size, graphics and the things positioned on them, fluid boxes, modules.
-local STRIP = {
-  "fluid_boxes", "fluid_boxes_off_when_no_fluid_recipe", "next_upgrade", "placeable_by",
-  "effect_receiver", "allowed_effects", "allowed_module_categories", "factoriopedia_simulation",
-  "localised_name", "localised_description", "icon", "icon_size", "icons",
-  "collision_box", "selection_box", "drawing_box_vertical_extension", "tile_width", "tile_height",
-  "graphics_set", "graphics_set_flipped", "use_mirroring", "water_reflection", "integration_patch",
-  "circuit_connector", "circuit_connector_flipped", "icon_draw_specification", "icons_positioning",
-  "alert_icon_shift", "vector_to_place_result",
-}
 
 -- Sprites rendered from blender/pallet-dock.blend and cropped by
 -- blender/export_sprites.py, which prints these sizes and shifts. 64 px per
@@ -133,52 +120,61 @@ local function circuit_connector()
   return { wire_point("north"), wire_point("east"), wire_point("north"), wire_point("east") }
 end
 
--- First furnace in the list that exists; the electric furnace as a last resort.
-local function base_furnace(graphics_from)
-  for _, name in pairs(graphics_from or {}) do
-    if data.raw.furnace[name] then return data.raw.furnace[name] end
-  end
-  return data.raw.furnace["electric-furnace"]
-end
-
--- The mod's own icon, never the base furnace's (blender/render_icon.py).
+-- The mod's own icon (blender/render_icon.py).
 local function machine_icons()
   return { { icon = icons.MACHINE_ICON, icon_size = 64 } }
 end
 
-local function make_entity(base, name, categories, result_slots)
-  local e = table.deepcopy(base)
-  for _, key in pairs(STRIP) do e[key] = nil end
-  e.name = name
-  e.icons = machine_icons()
-  e.minable = { mining_time = 0.5, result = M.PACKER }
-  e.fast_replaceable_group = "pallet-machine"
-  e.collision_box = COLLISION_BOX
-  e.selection_box = SELECTION_BOX
-  e.graphics_set = graphics_set()
-  e.circuit_connector = circuit_connector()
-  e.circuit_wire_max_distance = e.circuit_wire_max_distance or 9
-  e.crafting_categories = categories
-  e.crafting_speed = 1 -- so recipe times are real seconds
-  e.source_inventory_size = 1
-  e.result_inventory_size = result_slots
-  e.module_slots = 0
-  e.energy_usage = (ENERGY_WATTS / 1000) .. "kW"
-  return e
+-- Health, sounds and remnants are the base game's electric furnace's, so the
+-- machine looks and sounds the same whatever other mods are installed.
+local function make_entity(name, categories, result_slots)
+  return {
+    type = "furnace",
+    name = name,
+    icons = machine_icons(),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.5, result = M.PACKER },
+    fast_replaceable_group = "pallet-machine",
+    max_health = 350,
+    corpse = "electric-furnace-remnants",
+    dying_explosion = "electric-furnace-explosion",
+    resistances = { { type = "fire", percent = 80 } },
+    damaged_trigger_effect = hit_effects.entity(),
+    impact_category = "metal",
+    open_sound = sounds.electric_large_open,
+    close_sound = sounds.electric_large_close,
+    working_sound = {
+      sound = {
+        filename = "__base__/sound/electric-furnace.ogg",
+        volume = 0.85,
+        modifiers = { type = "main-menu", volume_multiplier = 4.2 },
+        advanced_volume_control = { attenuation = "exponential" },
+        audible_distance_modifier = 0.7,
+      },
+      max_sounds_per_prototype = 4,
+      fade_in_ticks = 4,
+      fade_out_ticks = 20,
+    },
+    collision_box = COLLISION_BOX,
+    selection_box = SELECTION_BOX,
+    graphics_set = graphics_set(),
+    circuit_connector = circuit_connector(),
+    circuit_wire_max_distance = 9,
+    crafting_categories = categories,
+    crafting_speed = 1, -- so recipe times are real seconds
+    source_inventory_size = 1,
+    result_inventory_size = result_slots,
+    module_slots = 0,
+    energy_usage = (ENERGY_WATTS / 1000) .. "kW",
+  }
 end
 
---- Defines the categories, fuel, entities, item and recipe from the profile's
---- `packing` settings (graphics_from, recipe). pack_seconds is the packing
---- time; one empty pallet holds exactly that much energy. pack_slots and
---- unpack_slots are the packer's and unpacker's numbers of output slots.
---- Returns false if there is no furnace to borrow graphics from.
-function M.create(options, pack_seconds, pack_slots, unpack_slots)
-  local base = base_furnace(options.graphics_from)
-  if not base then
-    log("[pallets] no furnace to base the pallet machine on")
-    return false
-  end
-
+--- Defines the categories, fuel, entities, item and recipe. `recipe` is what
+--- the machine is built from ({ item name, amount } pairs). pack_seconds is
+--- the packing time; one empty pallet holds exactly that much energy.
+--- pack_slots and unpack_slots are the packer's and unpacker's numbers of
+--- output slots.
+function M.create(recipe, pack_seconds, pack_slots, unpack_slots)
   data:extend({
     { type = "recipe-category", name = M.PACK_CATEGORY },
     { type = "recipe-category", name = M.UNPACK_CATEGORY },
@@ -192,7 +188,7 @@ function M.create(options, pack_seconds, pack_slots, unpack_slots)
 
   -- One output slot per filled pallet (they stack to 1), so the packer keeps
   -- packing between trains until it holds a full wagon load.
-  local packer = make_entity(base, M.PACKER, { M.PACK_CATEGORY }, pack_slots)
+  local packer = make_entity(M.PACKER, { M.PACK_CATEGORY }, pack_slots)
   packer.energy_source = {
     type = "burner",
     fuel_categories = { FUEL_CATEGORY },
@@ -205,7 +201,7 @@ function M.create(options, pack_seconds, pack_slots, unpack_slots)
   -- item that can be packed.
   packer.custom_input_slot_tooltip_key = "pallets-gui.packer-input"
 
-  local unpacker = make_entity(base, M.UNPACKER, { M.UNPACK_CATEGORY }, unpack_slots)
+  local unpacker = make_entity(M.UNPACKER, { M.UNPACK_CATEGORY }, unpack_slots)
   unpacker.energy_source = {
     type = "electric",
     usage_priority = "secondary-input",
@@ -244,10 +240,8 @@ function M.create(options, pack_seconds, pack_slots, unpack_slots)
     },
     energy_usage = "0kW",
     energy_production = "0kW",
-    picture = util.empty_sprite(),
+    picture = { filename = "__core__/graphics/empty.png", priority = "extra-high", width = 1, height = 1 },
   }
-
-  local ingredients = profile_lib.item_list(options.recipe or { { "iron-plate", 10 } }, "pallet machine recipe")
 
   data:extend({
     packer,
@@ -270,11 +264,10 @@ function M.create(options, pack_seconds, pack_slots, unpack_slots)
       categories = { "crafting" },
       energy_required = 2,
       enabled = false,
-      ingredients = ingredients,
+      ingredients = profile_lib.item_list(recipe, "machine_recipe"),
       results = { { type = "item", name = M.PACKER, amount = 1 } },
     },
   })
-  return true
 end
 
 return M

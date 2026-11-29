@@ -1,7 +1,7 @@
 -- Pyanodons profile: how pallets work when Pyanodons is installed.
 --
 -- Any setting left out falls back to the vanilla default in lib/profile.lua.
--- Item and machine names that don't exist in the game are skipped.
+-- Item and technology names that don't exist in the game are skipped.
 
 return {
   -- Use this profile when at least one of these mods is active.
@@ -12,19 +12,12 @@ return {
     { "treated-wood", 5 },
   },
 
-  -- The pallet machine, which packs and unpacks.
-  packing = {
-    -- Furnace the pallet machine borrows its sounds, health and
-    -- remnants from (first that exists). Its size and graphics are the
-    -- pallet machine's own.
-    graphics_from = { "barrel-machine-mk01", "electric-furnace" },
-    -- What the pallet machine is built from: { item name, amount }.
-    recipe = {
-      { "steel-plate", 10 },
-      { "iron-gear-wheel", 10 },
-      { "electronic-circuit", 4 },
-      { "treated-wood", 20 },
-    },
+  -- What the pallet machine is built from: { item name, amount }.
+  machine_recipe = {
+    { "steel-plate", 10 },
+    { "iron-gear-wheel", 10 },
+    { "electronic-circuit", 4 },
+    { "treated-wood", 20 },
   },
 
   -- The "Pallets" technology: right after Logistic science, costed like the

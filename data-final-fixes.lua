@@ -27,7 +27,7 @@ local WAGON_SLOTS = base_wagon and base_wagon.inventory_size or 40
 -- The pallet machine (lib/machine.lua). The packer gets one output slot per
 -- filled pallet in a wagon. The unpacker needs one output slot per stack of
 -- goods plus one per kind of extra return.
-if not pallet_machine.create(profile.packing, PACK_SECONDS, WAGON_SLOTS, STACKS + #unpack_extras) then return end
+pallet_machine.create(profile.machine_recipe, PACK_SECONDS, WAGON_SLOTS, STACKS + #unpack_extras)
 
 -- What an empty pallet is made from. Falls back to the vanilla default if
 -- none of the profile's ingredients exist.
