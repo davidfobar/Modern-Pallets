@@ -16,6 +16,14 @@ log("[pallets] profile: " .. profile.name)
 -- What comes back on top of the goods when unpacking.
 local unpack_extras = profile_lib.unpack_results(profile.unpack_returns)
 
+-- Slots in the base cargo wagon (40 in vanilla, 20 with Pyanodons; bigger
+-- modded wagons are ignored). Filled pallets stack to 1, so this is also how
+-- many filled pallets fill one wagon. The pallet machine buffers a wagon's
+-- worth on each side: the packer packs between trains and holds a full load,
+-- the unpacker accepts a full load (see unpack_overload below).
+local base_wagon = data.raw["cargo-wagon"]["cargo-wagon"]
+local WAGON_SLOTS = base_wagon and base_wagon.inventory_size or 40
+
 ---------------------------------------------------------------------------
 -- Packing machine
 --
@@ -29,9 +37,10 @@ local uses_pallet_machine = profile.packing.type == "pallet_machine"
 local speed, pack_category, unpack_category, machine_name
 
 if uses_pallet_machine then
-  -- Create the dedicated pallet machine. The unpacker needs one output slot
-  -- per stack of goods plus one per kind of extra return.
-  if not pallet_machine.create(profile.packing, PACK_SECONDS, STACKS + #unpack_extras) then return end
+  -- Create the dedicated pallet machine. The packer gets one output slot per
+  -- filled pallet in a wagon. The unpacker needs one output slot per stack of
+  -- goods plus one per kind of extra return.
+  if not pallet_machine.create(profile.packing, PACK_SECONDS, WAGON_SLOTS, STACKS + #unpack_extras) then return end
   speed = pallet_machine.CRAFTING_SPEED
   pack_category = pallet_machine.PACK_CATEGORY
   unpack_category = pallet_machine.UNPACK_CATEGORY
@@ -83,12 +92,9 @@ local unpack_energy = UNPACK_SECONDS * speed
 -- wagon's worth of filled pallets plus a few spare, so a train can unload
 -- straight into the machines. Filled pallets stack to 1, but a crafting
 -- machine's input slot holds as many as the recipe's overload_multiplier
--- allows (plus the default inserter overload bonus). Sized from the base
--- cargo wagon only (40 slots in vanilla, 20 with Pyanodons), not bigger
--- modded wagons.
+-- allows (plus the default inserter overload bonus).
 local UNPACK_BUFFER_SPARE = 5
-local base_wagon = data.raw["cargo-wagon"]["cargo-wagon"]
-local unpack_overload = (base_wagon and base_wagon.inventory_size or 40) + UNPACK_BUFFER_SPARE
+local unpack_overload = WAGON_SLOTS + UNPACK_BUFFER_SPARE
 
 -- Settings shared by every pack and unpack recipe.
 local function apply_common(recipe, category)

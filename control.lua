@@ -33,6 +33,14 @@ if not prototypes.entity[PACKER] then return end
 -- The draw is flat: 100kW whenever the packer is switched on, working or not,
 -- and nothing while it's off. It's only written when the packer switches on or
 -- off, so a check costs a few reads per packer and no writes.
+--
+-- Output buffer: the packer has one output slot per filled pallet in a cargo
+-- wagon, so it can pack between trains and then fill a wagon. But a crafting
+-- machine only puts a product into its first output slot and stops once that
+-- holds a full stack, which for a filled pallet (stack size 1) is one pallet.
+-- So the same check moves a finished pallet out of the first slot into an
+-- empty one, and the packer carries on until every slot is full. Inserters
+-- take from all the slots.
 ---------------------------------------------------------------------------
 
 local POWER = constants.POWER
@@ -97,6 +105,15 @@ local function update_power(machine, power)
   end
 end
 
+-- Frees the first output slot by moving its pallet to an empty slot, if any.
+local function shift_output(machine)
+  local output = machine.get_inventory(defines.inventory.crafter_output)
+  local first = output[1]
+  if not first.valid_for_read then return end
+  local empty = output.find_empty_stack()
+  if empty then empty.swap_stack(first) end
+end
+
 script.on_nth_tick(CHECK_TICKS, function()
   local machines = tracked()
   for registration, record in pairs(machines) do
@@ -106,6 +123,7 @@ script.on_nth_tick(CHECK_TICKS, function()
     else
       if not record.power.valid then record.power = create_power(record.machine) end
       update_power(record.machine, record.power)
+      shift_output(record.machine)
     end
   end
 end)

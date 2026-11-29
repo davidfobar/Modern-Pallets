@@ -148,10 +148,10 @@ end
 
 --- Defines the categories, fuel, entities, item and recipe from the profile's
 --- `packing` settings (graphics_from, recipe). pack_seconds is the packing
---- time; one empty pallet holds exactly that much energy. unpack_slots is the
---- unpacker's number of output slots. Returns false if there is no furnace to
---- borrow graphics from.
-function M.create(options, pack_seconds, unpack_slots)
+--- time; one empty pallet holds exactly that much energy. pack_slots and
+--- unpack_slots are the packer's and unpacker's numbers of output slots.
+--- Returns false if there is no furnace to borrow graphics from.
+function M.create(options, pack_seconds, pack_slots, unpack_slots)
   local base = base_furnace(options.graphics_from)
   if not base then
     log("[pallets] no furnace to base the pallet machine on")
@@ -169,7 +169,9 @@ function M.create(options, pack_seconds, unpack_slots)
   pallet.fuel_categories = { FUEL_CATEGORY }
   pallet.fuel_value = (ENERGY_WATTS * pack_seconds / 1000) .. "kJ"
 
-  local packer = make_entity(base, M.PACKER, { M.PACK_CATEGORY }, 1)
+  -- One output slot per filled pallet (they stack to 1), so the packer keeps
+  -- packing between trains until it holds a full wagon load.
+  local packer = make_entity(base, M.PACKER, { M.PACK_CATEGORY }, pack_slots)
   packer.energy_source = {
     type = "burner",
     fuel_categories = { FUEL_CATEGORY },
