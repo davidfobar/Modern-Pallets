@@ -7,8 +7,6 @@
     "description": "I wanted to use pallets to speed train loading and unloading. Pallets does just that, but requires a small amount of additional logistics management.",
     "dependencies": [
         "base >= 2.1",
-        "? pycoalprocessing",
-        "? pypostprocessing",
-        "? enable-all-feature-flags"
+        "? pypostprocessing"
     ]
 }
