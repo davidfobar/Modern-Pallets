@@ -1,10 +1,10 @@
 {
-    "name": "pallets",
+    "name": "modern-pallets",
     "version": "0.2.0",
-    "title": "Pallets",
+    "title": "Modern Pallets",
     "author": "dave",
     "factorio_version": "2.1",
-    "description": "I wanted to use pallets to speed train loading and unloading. Pallets does just that, but requires a small amount of additional logistics management.",
+    "description": "I wanted to use pallets to speed train loading and unloading. Modern Pallets does just that, but requires a small amount of additional logistics management.",
     "dependencies": [
         "base >= 2.1",
         "? pypostprocessing"

@@ -40,7 +40,7 @@ local ENERGY_WATTS = constants.ENERGY_WATTS
 local COLLISION_BOX = { { -1.35, -2.85 }, { 1.35, 2.85 } }
 local SELECTION_BOX = { { -1.5, -3 }, { 1.5, 3 } }
 
-local GRAPHICS = "__pallets__/graphics/entity/pallet-machine/"
+local GRAPHICS = "__modern-pallets__/graphics/entity/pallet-machine/"
 
 -- Sprites rendered from blender/pallet-dock.blend and cropped by
 -- blender/export_sprites.py, which prints these sizes and shifts. 64 px per

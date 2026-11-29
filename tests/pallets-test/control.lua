@@ -208,9 +208,9 @@ local function setup_swap()
   m.get_inventory(defines.inventory.fuel).insert({ name = "pallet", count = 5 })
   m.get_inventory(defines.inventory.crafter_input).insert({ name = ITEM, count = 10 })
   local position = m.position
-  local same = remote.call("pallets", "set_mode", m, "pack")
+  local same = remote.call("modern-pallets", "set_mode", m, "pack")
   check("set_mode to the current mode keeps the entity", same == m)
-  local u = remote.call("pallets", "set_mode", m, "unpack")
+  local u = remote.call("modern-pallets", "set_mode", m, "unpack")
   check("swap to unpack", u and u.valid and u.name == UNPACKER and not m.valid)
   local items = ground_items({ { D - 3, -5 }, { D + 4, 5 } })
   check("swap spills contents without a player", items[ITEM] == 10 and items["pallet"] == 5, serpent.line(items))
@@ -219,7 +219,7 @@ end
 local function check_swap_unpacker()
   local s = storage.swap
   check("power entity removed after swap to unpack", surface().find_entity(POWER, s.position) == nil)
-  local p = remote.call("pallets", "set_mode", s.machine, "pack")
+  local p = remote.call("modern-pallets", "set_mode", s.machine, "pack")
   check("swap back to pack", p and p.valid and p.name == PACKER)
   s.machine = p
 end

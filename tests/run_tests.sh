@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Headless regression tests for the pallets mod.
+# Headless regression tests for the Modern Pallets mod (modern-pallets).
 #
 #   tests/run_tests.sh [--update] [vanilla] [py]     (default: both setups)
 #
@@ -10,14 +10,14 @@
 #   - "[PT] PASS/FAIL" behaviour test results.
 # Exit status is non-zero on any FAIL, missing DONE line, or fingerprint diff.
 #
-#   vanilla: base + pallets + pallets-test
+#   vanilla: base + modern-pallets + pallets-test
 #   py:      every mod zip in ~/.factorio/mods, enabled as in its mod-list.json
 #
 # Environment: FACTORIO (binary), PALLETS_TEST_WORK (work dir, default
 # ~/.cache/pallets-tests), PALLETS_ZIP (test this release zip instead of the
 # working folder). Never uses ~/.factorio as write-data.
 #
-# Release zip:  git archive --prefix=pallets_<version>/ -o pallets_<version>.zip HEAD
+# Release zip:  git archive --prefix=modern-pallets_<version>/ -o modern-pallets_<version>.zip HEAD
 
 set -uo pipefail
 
@@ -39,18 +39,18 @@ for arg in "$@"; do
 done
 [ ${#setups[@]} -eq 0 ] && setups=(vanilla py)
 
-# mod-list.json for a setup, with pallets on and pallets-test on/off.
+# mod-list.json for a setup, with modern-pallets on and pallets-test on/off.
 write_mod_list() {
   local setup=$1 test_enabled=$2 out=$3
   python3 - "$setup" "$test_enabled" "$USER_MODS/mod-list.json" "$out" <<'EOF'
 import json, sys
 setup, test_enabled, user_list, out = sys.argv[1:]
 if setup == "py":
-    mods = [m for m in json.load(open(user_list))["mods"] if m["name"] not in ("pallets", "pallets-test")]
+    mods = [m for m in json.load(open(user_list))["mods"] if m["name"] not in ("pallets", "modern-pallets", "pallets-test")]
 else:
     mods = [{"name": "base", "enabled": True}] + [
         {"name": n, "enabled": False} for n in ("elevated-rails", "quality", "recycler", "space-age")]
-mods += [{"name": "pallets", "enabled": True}, {"name": "pallets-test", "enabled": test_enabled == "1"}]
+mods += [{"name": "modern-pallets", "enabled": True}, {"name": "pallets-test", "enabled": test_enabled == "1"}]
 json.dump({"mods": mods}, open(out, "w"), indent=1)
 EOF
 }
@@ -67,7 +67,7 @@ EOF
   if [ -n "${PALLETS_ZIP:-}" ]; then
     ln -s "$(realpath "$PALLETS_ZIP")" "$dir/mods/"
   else
-    ln -s "$MOD_DIR" "$dir/mods/pallets"
+    ln -s "$MOD_DIR" "$dir/mods/modern-pallets"
   fi
   ln -s "$TESTS/pallets-test" "$dir/mods/pallets-test"
   if [ "$setup" = py ]; then

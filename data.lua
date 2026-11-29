@@ -7,7 +7,7 @@ data:extend({
     type = "item-group",
     name = "pallets",
     order = "zz",
-    icon = "__pallets__/graphics/item-group/pallets.png",
+    icon = "__modern-pallets__/graphics/item-group/pallets.png",
     icon_size = 128,
   },
   {

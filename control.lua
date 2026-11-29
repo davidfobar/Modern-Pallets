@@ -332,7 +332,7 @@ end)
 -- Remote interface (used by tests; other mods may use it too)
 ---------------------------------------------------------------------------
 
-remote.add_interface("pallets", {
+remote.add_interface("modern-pallets", {
   --- mode: "pack" or "unpack". Returns the machine in that mode (possibly the
   --- same entity), or nil if the swap failed.
   set_mode = function(entity, mode, player_index)

@@ -226,7 +226,7 @@ if #unit_ingredients > 0 then
     {
       type = "technology",
       name = "pallets",
-      icon = "__pallets__/graphics/technology/pallets.png",
+      icon = "__modern-pallets__/graphics/technology/pallets.png",
       icon_size = 256,
       prerequisites = prerequisites,
       unit = {

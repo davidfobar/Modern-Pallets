@@ -6,9 +6,9 @@
 
 local M = {}
 
-M.PALLET_ICON = "__pallets__/graphics/icons/pallet.png"
+M.PALLET_ICON = "__modern-pallets__/graphics/icons/pallet.png"
 -- The pallet machine's icon, rendered by blender/render_icon.py.
-M.MACHINE_ICON = "__pallets__/graphics/icons/pallet-machine.png"
+M.MACHINE_ICON = "__modern-pallets__/graphics/icons/pallet-machine.png"
 local ARROW_ICON = "__base__/graphics/icons/arrows/down-right-arrow.png"
 
 -- How big the packed item is drawn relative to a full icon, and where.
