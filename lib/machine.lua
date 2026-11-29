@@ -100,10 +100,37 @@ local function graphics_set()
   }
 end
 
--- One circuit connector per direction, at the machine's centre.
+-- Red and green wires attach to the top of the light pole in the sprite's
+-- lower-left corner; no connector box is drawn. Worked out from
+-- blender/pallet-dock.blend, where a point (x, y, z) shows at
+-- (x, -(y + z)) tiles from the machine's centre, and the sun casts a point's
+-- shadow onto the ground 1.12 tiles east and 0.41 tiles south per tile of
+-- height.
+--   north view: pole lp_WS at (-1.13, -2.5), cap top z = 1.87
+--   east view:  the model is turned 90 degrees, so the lower-left pole is
+--               lp_WN, at (-2.5, -1.13)
+-- South and west reuse the north and east sprites, so they reuse the points.
+-- Red and green sit a little apart so the two wires don't overlap.
+local WIRE_SPREAD = 0.05
+local WIRE_POINTS = {
+  north = { wire = { -1.13, 0.63 }, shadow = { 0.96, 3.26 } },
+  east = { wire = { -2.5, -0.74 }, shadow = { -0.41, 1.89 } },
+}
+
+local function wire_point(view)
+  local p = WIRE_POINTS[view]
+  local function pair(at)
+    return {
+      red = { at[1] - WIRE_SPREAD, at[2] },
+      green = { at[1] + WIRE_SPREAD, at[2] },
+    }
+  end
+  return { points = { wire = pair(p.wire), shadow = pair(p.shadow) } }
+end
+
+-- One circuit connector per direction: north, east, south, west.
 local function circuit_connector()
-  local point = { variation = 26, main_offset = { 0, 0 }, shadow_offset = { 0.25, 0.25 }, show_shadow = false }
-  return circuit_connector_definitions.create_vector(universal_connector_template, { point, point, point, point })
+  return { wire_point("north"), wire_point("east"), wire_point("north"), wire_point("east") }
 end
 
 -- First furnace in the list that exists; the electric furnace as a last resort.
