@@ -1,13 +1,6 @@
-local PALLET_ICON = "__pallets__/graphics/icons/pallet.png"
+local PALLET_ICON = require("lib.icons").PALLET_ICON
 
 data:extend({
-  -- Only the packing machine gets this category (see data-final-fixes.lua).
-  -- The character never has it, so packing/unpacking can't be done by hand.
-  {
-    type = "recipe-category",
-    name = "pallet-packing",
-  },
-
   -- "Pallets" crafting tab
   {
     type = "item-group",

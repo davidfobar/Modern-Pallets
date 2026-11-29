@@ -6,9 +6,9 @@ local blacklist = require("lib.blacklist")
 local M = {}
 
 -- Item types that are scanned. "tool" (science packs) is deliberately absent.
-M.item_types = { "item", "ammo", "capsule", "module", "repair-tool" }
+local ITEM_TYPES = { "item", "ammo", "capsule", "module", "repair-tool" }
 
--- 2x stack_size must fit in a recipe amount (uint16).
+-- stacks x stack_size must fit in a recipe amount (uint16).
 local MAX_RECIPE_AMOUNT = 65535
 
 local function has_flag(flags, flag)
@@ -54,14 +54,15 @@ local function excluded_name(name)
     or name:find("^pallet%-of%-") ~= nil
 end
 
---- Returns a sorted list of item prototypes that should get a pallet.
-function M.eligible_items()
+--- Returns a sorted list of item prototypes that should get a pallet holding
+--- `stacks` full stacks.
+function M.eligible_items(stacks)
   local lab_inputs = collect_lab_inputs()
   local blocked = blacklist.load()
   local blocked_count = 0
   local result = {}
 
-  for _, item_type in pairs(M.item_types) do
+  for _, item_type in pairs(ITEM_TYPES) do
     for name, item in pairs(data.raw[item_type] or {}) do
       local stack_size = item.stack_size or 1
       local eligible = not lab_inputs[name]
@@ -75,7 +76,7 @@ function M.eligible_items()
         and not spoils(item)
         and (item.icon ~= nil or item.icons ~= nil)
         and not excluded_name(name)
-        and 2 * stack_size <= MAX_RECIPE_AMOUNT
+        and stacks * stack_size <= MAX_RECIPE_AMOUNT
 
       if eligible and blacklist.blocks(blocked, item, item_type) then
         eligible = false

@@ -4,7 +4,7 @@
     "title": "Pallets",
     "author": "dave",
     "factorio_version": "2.1",
-    "description": "Wooden pallets that pack 2x an item's stack size into a single slot. With Pyanodons, a dedicated pallet machine packs and unpacks without setting a recipe (switch modes in its window). Without Pyanodons, only Assembler 1 can pack and unpack; upgrading it with the upgrade planner clears its pallet recipe.",
+    "description": "Wooden pallets that pack a full stack of an item (or several, set in the startup settings) into a single slot. With Pyanodons, a dedicated pallet machine packs and unpacks without setting a recipe (switch modes in its window). Without Pyanodons, only Assembler 1 can pack and unpack; upgrading it with the upgrade planner clears its pallet recipe.",
     "dependencies": [
         "base >= 2.1",
         "? pycoalprocessing",

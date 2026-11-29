@@ -1,6 +1,11 @@
 -- The dedicated pallet machine: one building with two modes. Used when the
 -- active profile sets packing.type = "pallet_machine" (see mod_compat/); the
--- profile also picks which furnace's graphics it reuses and its build recipe.
+-- profile also picks which furnace it borrows its icon, sounds, health and
+-- remnants from, and its build recipe.
+--
+-- The machine is 3x6 tiles facing north (6x3 facing east/west) and can be
+-- rotated. Its graphics (an outdoor loading dock) are in
+-- graphics/entity/pallet-machine/, rendered from blender/pallet-dock.blend.
 --
 -- Furnaces pick their recipe from what is inserted, but only for recipes with
 -- a single item ingredient. So each mode is its own furnace prototype:
@@ -14,33 +19,92 @@
 --
 -- An entity has only one energy source, so pack mode's electricity need comes
 -- from a hidden electric consumer (pallet-machine-power) on the same spot, the
--- same size as the machine. control.lua switches the packer off whenever that
--- consumer isn't getting power.
+-- same size as the machine and facing the same way. control.lua switches the
+-- packer off whenever that consumer isn't getting power.
 
+local constants = require("lib.constants")
 local icons = require("lib.icons")
 local profile_lib = require("lib.profile")
 local util = require("util")
 
 local M = {}
 
-M.PACKER = "pallet-machine"
-M.UNPACKER = "pallet-machine-unpacker"
-M.POWER = "pallet-machine-power"
+M.PACKER = constants.PACKER
+M.UNPACKER = constants.UNPACKER
+M.POWER = constants.POWER
 M.PACK_CATEGORY = "pallet-pack"
 M.UNPACK_CATEGORY = "pallet-unpack"
-M.FUEL_CATEGORY = "pallet-fuel"
+M.CRAFTING_SPEED = 1
 
-local ENERGY_WATTS = 100000 -- 100kW
-local CRAFTING_SPEED = 1
+local FUEL_CATEGORY = "pallet-fuel"
+local ENERGY_WATTS = constants.ENERGY_WATTS
 
-M.crafting_speed = CRAFTING_SPEED
+-- Footprint facing north: 3 wide, 6 long. The game turns it for east/west.
+local COLLISION_BOX = { { -1.35, -2.85 }, { 1.35, 2.85 } }
+local SELECTION_BOX = { { -1.5, -3 }, { 1.5, 3 } }
 
--- Fields of the source furnace that don't apply to the pallet machine.
+local GRAPHICS = "__pallets__/graphics/entity/pallet-machine/"
+
+-- Fields of the source furnace that don't apply to the pallet machine: its
+-- own size, graphics and the things positioned on them, fluid boxes, modules.
 local STRIP = {
   "fluid_boxes", "fluid_boxes_off_when_no_fluid_recipe", "next_upgrade", "placeable_by",
   "effect_receiver", "allowed_effects", "allowed_module_categories", "factoriopedia_simulation",
   "localised_name", "localised_description", "icon", "icon_size", "icons",
+  "collision_box", "selection_box", "drawing_box_vertical_extension", "tile_width", "tile_height",
+  "graphics_set", "graphics_set_flipped", "use_mirroring", "water_reflection", "integration_patch",
+  "circuit_connector", "circuit_connector_flipped", "icon_draw_specification", "icons_positioning",
+  "alert_icon_shift", "vector_to_place_result",
 }
+
+-- Sprites rendered from blender/pallet-dock.blend and cropped by
+-- blender/export_sprites.py, which prints these sizes and shifts. 64 px per
+-- tile, drawn at half scale. The dock looks the same turned 180 degrees, so
+-- south reuses north and west reuses east.
+local SPRITES = {
+  north = {
+    main = { width = 194, height = 476, shift = { 0.015625, -0.734375 } },
+    shadow = { width = 320, height = 408, shift = { 0.890625, 0.21875 } },
+  },
+  east = {
+    main = { width = 382, height = 296, shift = { 0, -0.8125 } },
+    shadow = { width = 494, height = 262, shift = { 0.890625, -0.015625 } },
+  },
+}
+
+local function layer(view, kind)
+  local s = SPRITES[view][kind]
+  return {
+    filename = GRAPHICS .. view .. (kind == "shadow" and "-shadow" or "") .. ".png",
+    width = s.width,
+    height = s.height,
+    shift = s.shift,
+    scale = 0.5,
+    frame_count = 1,
+    draw_as_shadow = kind == "shadow" or nil,
+  }
+end
+
+local function direction(view)
+  return { layers = { layer(view, "main"), layer(view, "shadow") } }
+end
+
+local function graphics_set()
+  return {
+    animation = {
+      north = direction("north"),
+      east = direction("east"),
+      south = direction("north"),
+      west = direction("east"),
+    },
+  }
+end
+
+-- One circuit connector per direction, at the machine's centre.
+local function circuit_connector()
+  local point = { variation = 26, main_offset = { 0, 0 }, shadow_offset = { 0.25, 0.25 }, show_shadow = false }
+  return circuit_connector_definitions.create_vector(universal_connector_template, { point, point, point, point })
+end
 
 -- First furnace in the list that exists; the electric furnace as a last resort.
 local function base_furnace(graphics_from)
@@ -68,8 +132,13 @@ local function make_entity(base, name, categories, result_slots)
   e.icons = machine_icons(base)
   e.minable = { mining_time = 0.5, result = M.PACKER }
   e.fast_replaceable_group = "pallet-machine"
+  e.collision_box = COLLISION_BOX
+  e.selection_box = SELECTION_BOX
+  e.graphics_set = graphics_set()
+  e.circuit_connector = circuit_connector()
+  e.circuit_wire_max_distance = e.circuit_wire_max_distance or 9
   e.crafting_categories = categories
-  e.crafting_speed = CRAFTING_SPEED
+  e.crafting_speed = M.CRAFTING_SPEED
   e.source_inventory_size = 1
   e.result_inventory_size = result_slots
   e.module_slots = 0
@@ -79,11 +148,10 @@ end
 
 --- Defines the categories, fuel, entities, item and recipe from the profile's
 --- `packing` settings (graphics_from, recipe). pack_seconds is the packing
---- time; one empty pallet holds exactly that much energy. Returns false if
---- there is no furnace to borrow graphics from.
-function M.create(options, pack_seconds)
-  options = options or {}
-  pack_seconds = pack_seconds or 10
+--- time; one empty pallet holds exactly that much energy. unpack_slots is the
+--- unpacker's number of output slots. Returns false if there is no furnace to
+--- borrow graphics from.
+function M.create(options, pack_seconds, unpack_slots)
   local base = base_furnace(options.graphics_from)
   if not base then
     log("[pallets] no furnace to base the pallet machine on")
@@ -93,18 +161,18 @@ function M.create(options, pack_seconds)
   data:extend({
     { type = "recipe-category", name = M.PACK_CATEGORY },
     { type = "recipe-category", name = M.UNPACK_CATEGORY },
-    { type = "fuel-category", name = M.FUEL_CATEGORY },
+    { type = "fuel-category", name = FUEL_CATEGORY },
   })
 
   -- One empty pallet = the energy for exactly one packing craft.
   local pallet = data.raw.item["pallet"]
-  pallet.fuel_categories = { M.FUEL_CATEGORY }
+  pallet.fuel_categories = { FUEL_CATEGORY }
   pallet.fuel_value = (ENERGY_WATTS * pack_seconds / 1000) .. "kJ"
 
   local packer = make_entity(base, M.PACKER, { M.PACK_CATEGORY }, 1)
   packer.energy_source = {
     type = "burner",
-    fuel_categories = { M.FUEL_CATEGORY },
+    fuel_categories = { FUEL_CATEGORY },
     effectivity = 1,
     fuel_inventory_size = 1,
     emissions_per_minute = { pollution = 1 },
@@ -114,7 +182,7 @@ function M.create(options, pack_seconds)
   -- item that can be packed.
   packer.custom_input_slot_tooltip_key = "pallets-gui.packer-input"
 
-  local unpacker = make_entity(base, M.UNPACKER, { M.UNPACK_CATEGORY }, 4)
+  local unpacker = make_entity(base, M.UNPACKER, { M.UNPACK_CATEGORY }, unpack_slots)
   unpacker.energy_source = {
     type = "electric",
     usage_priority = "secondary-input",
@@ -128,9 +196,10 @@ function M.create(options, pack_seconds)
   unpacker.custom_input_slot_tooltip_key = "pallets-gui.unpacker-input"
 
   -- Hidden electric consumer that gives pack mode its electricity need.
-  -- Same box as the machine (so a pole that reaches the machine powers it),
-  -- but no collision, not selectable, not blueprintable. control.lua sets its
-  -- power draw and buffer at runtime.
+  -- Same box as the machine (so a pole that reaches the machine powers it);
+  -- control.lua creates it facing the machine's way and turns it when the
+  -- machine is rotated. No collision, not selectable, not blueprintable.
+  -- control.lua sets its power draw and buffer size at runtime.
   local power = {
     type = "electric-energy-interface",
     name = M.POWER,
@@ -138,17 +207,16 @@ function M.create(options, pack_seconds)
     icons = machine_icons(base),
     flags = {
       "not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable",
-      "not-selectable-in-game", "not-upgradable", "no-copy-paste", "not-in-kill-statistics",
+      "not-upgradable", "no-copy-paste", "not-in-kill-statistics",
     },
     hidden = true,
     hidden_in_factoriopedia = true,
     selectable_in_game = false,
-    collision_box = table.deepcopy(base.collision_box),
+    collision_box = COLLISION_BOX,
     collision_mask = { layers = {} },
     energy_source = {
       type = "electric",
       usage_priority = "secondary-input",
-      buffer_capacity = "100kJ",
       input_flow_limit = (ENERGY_WATTS * 3 / 1000) .. "kW",
     },
     energy_usage = "0kW",

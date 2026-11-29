@@ -6,10 +6,15 @@ local profile_lib = require("lib.profile")
 -- Real craft times on the packing machine (startup settings, settings.lua).
 local PACK_SECONDS = settings.startup["pallets-pack-seconds"].value
 local UNPACK_SECONDS = settings.startup["pallets-unpack-seconds"].value
+-- How many full stacks of the item one pallet holds.
+local STACKS = settings.startup["pallets-stacks-per-pallet"].value
 
 -- Everything mod-specific comes from the active profile (mod_compat/).
 local profile = profile_lib.load()
 log("[pallets] profile: " .. profile.name)
+
+-- What comes back on top of the goods when unpacking.
+local unpack_extras = profile_lib.unpack_results(profile.unpack_returns)
 
 ---------------------------------------------------------------------------
 -- Packing machine
@@ -24,9 +29,10 @@ local uses_pallet_machine = profile.packing.type == "pallet_machine"
 local speed, pack_category, unpack_category, machine_name
 
 if uses_pallet_machine then
-  -- Create the dedicated pallet machine.
-  if not pallet_machine.create(profile.packing, PACK_SECONDS) then return end
-  speed = pallet_machine.crafting_speed
+  -- Create the dedicated pallet machine. The unpacker needs one output slot
+  -- per stack of goods plus one per kind of extra return.
+  if not pallet_machine.create(profile.packing, PACK_SECONDS, STACKS + #unpack_extras) then return end
+  speed = pallet_machine.CRAFTING_SPEED
   pack_category = pallet_machine.PACK_CATEGORY
   unpack_category = pallet_machine.UNPACK_CATEGORY
   machine_name = pallet_machine.PACKER
@@ -37,7 +43,9 @@ else
     log("[pallets] packing machine '" .. tostring(machine_name) .. "' not found; no pallets generated")
     return
   end
-  -- Only this machine gets the category; the character never does.
+  -- Only this machine gets the category; the character never does, so
+  -- packing and unpacking can't be done by hand.
+  data:extend({ { type = "recipe-category", name = "pallet-packing" } })
   machine.crafting_categories = machine.crafting_categories or {}
   local has_category = false
   for _, category in pairs(machine.crafting_categories) do
@@ -70,9 +78,6 @@ data.raw.recipe["pallet"].order = "a[pallet]"
 -- 10s / 5s, without touching the machine's own speed.
 local pack_energy = PACK_SECONDS * speed
 local unpack_energy = UNPACK_SECONDS * speed
-
--- What comes back on top of the goods when unpacking.
-local unpack_extras = profile_lib.unpack_results(profile.unpack_returns)
 
 -- Settings shared by every pack and unpack recipe.
 local function apply_common(recipe, category)
@@ -107,9 +112,9 @@ end
 local new_prototypes = {}
 local new_recipe_names = {}
 
-for _, item in pairs(eligibility.eligible_items()) do
+for _, item in pairs(eligibility.eligible_items(STACKS)) do
   local name = item.name
-  local count = 2 * item.stack_size
+  local count = STACKS * item.stack_size
   local count_str = tostring(count)
   local item_ln = item.localised_name or { "item-name." .. name }
   local filled_name = "pallet-of-" .. name
@@ -192,7 +197,7 @@ local unlock_anchor = profile.unlock_with or machine_name
 -- Recipes that build the anchor machine: same name, or producing an item that places it.
 local function machine_recipes()
   local placing_items = { [unlock_anchor] = true }
-  for _, item_type in pairs(eligibility.item_types) do
+  for item_type in pairs(defines.prototypes.item) do
     for name, item in pairs(data.raw[item_type] or {}) do
       if item.place_result == unlock_anchor then placing_items[name] = true end
     end

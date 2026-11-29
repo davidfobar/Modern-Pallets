@@ -46,7 +46,10 @@ function M.load()
   local result = table.deepcopy(M.DEFAULTS)
   if chosen then
     for key in pairs(KNOWN) do
-      if chosen[key] ~= nil then result[key] = table.deepcopy(chosen[key]) end
+      -- only_with_mods only picks the profile; it isn't a setting.
+      if key ~= "only_with_mods" and chosen[key] ~= nil then
+        result[key] = table.deepcopy(chosen[key])
+      end
     end
     result.name = chosen_file
   end

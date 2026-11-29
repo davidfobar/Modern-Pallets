@@ -1,5 +1,6 @@
 -- Mode switch and pack-mode electricity for the dedicated pallet machine
--- (only present when the active profile uses it; otherwise this does nothing).
+-- (only present when the active profile uses it; otherwise this does nothing
+-- and registers no events).
 --
 -- The machine is two furnace prototypes (pack / unpack) that look identical.
 -- A switch anchored to the furnace window swaps one for the other in place.
@@ -8,12 +9,18 @@
 -- player like mining would. Fuel that is already burning is lost, as when
 -- mining any burner machine.
 
-local PACKER = "pallet-machine"
-local UNPACKER = "pallet-machine-unpacker"
+local constants = require("lib.constants")
+
+local PACKER = constants.PACKER
+local UNPACKER = constants.UNPACKER
 local OTHER = { [PACKER] = UNPACKER, [UNPACKER] = PACKER }
 
 local FRAME = "pallets_mode_frame"
 local SWITCH = "pallets_mode_switch"
+
+-- Without the pallet machine (the active profile packs in an assembler),
+-- there is nothing for this script to do.
+if not prototypes.entity[PACKER] then return end
 
 ---------------------------------------------------------------------------
 -- Pack-mode electricity
@@ -22,12 +29,15 @@ local SWITCH = "pallets_mode_switch"
 -- source, so its electricity need comes from a hidden electric consumer on
 -- the same spot. Every CHECK_TICKS the consumer's buffer is checked: without
 -- power the packer is switched off and shows "No power".
+--
+-- The draw is flat: 100kW whenever the packer is switched on, working or not,
+-- and nothing while it's off. It's only written when the packer switches on or
+-- off, so a check costs a few reads per packer and no writes.
 ---------------------------------------------------------------------------
 
-local POWER = "pallet-machine-power"
+local POWER = constants.POWER
 local CHECK_TICKS = 10
-local WORK_J = 100000 / 60 -- 100kW, in joules per tick
-local IDLE_J = WORK_J / 30 -- idle drain, like an electric machine's
+local WORK_J = constants.ENERGY_WATTS / 60 -- joules per tick while switched on
 local BUFFER_J = WORK_J * CHECK_TICKS * 2
 local POWERED_J = WORK_J * CHECK_TICKS -- at least half full counts as powered
 
@@ -41,19 +51,23 @@ local function tracked()
   return storage.machines
 end
 
+-- The consumer has the machine's footprint, so it must face the same way.
 local function create_power(machine)
   local power = machine.surface.find_entity(POWER, machine.position)
   if not (power and power.valid) then
     power = machine.surface.create_entity({
       name = POWER,
       position = machine.position,
+      direction = machine.direction,
       force = machine.force,
       create_build_effect_smoke = false,
     })
+  elseif power.direction ~= machine.direction then
+    power.direction = machine.direction
   end
   power.destructible = false
   power.electric_buffer_size = BUFFER_J
-  power.power_usage = 0
+  power.power_usage = machine.disabled_by_script and 0 or WORK_J
   return power
 end
 
@@ -63,10 +77,10 @@ local function attach_power(machine)
   local registration = script.register_on_object_destroyed(machine)
   local machines = tracked()
   if machines[registration] and machines[registration].power.valid then return end
-  machines[registration] = { machine = machine, power = create_power(machine) }
-  -- Off until the first check sees power.
+  -- Off (and drawing nothing) until the first check sees power.
   machine.disabled_by_script = true
   machine.custom_status = NO_POWER_STATUS
+  machines[registration] = { machine = machine, power = create_power(machine) }
 end
 
 local function update_power(machine, power)
@@ -74,13 +88,11 @@ local function update_power(machine, power)
     if machine.disabled_by_script then
       machine.disabled_by_script = false
       machine.custom_status = nil
+      power.power_usage = WORK_J
     end
-    power.power_usage = machine.status == defines.entity_status.working and WORK_J or IDLE_J
-  else
-    if not machine.disabled_by_script then
-      machine.disabled_by_script = true
-      machine.custom_status = NO_POWER_STATUS
-    end
+  elseif not machine.disabled_by_script then
+    machine.disabled_by_script = true
+    machine.custom_status = NO_POWER_STATUS
     power.power_usage = 0
   end
 end
@@ -111,6 +123,20 @@ local function on_built(event)
   attach_power(event.entity or event.destination)
 end
 
+-- Rotating or flipping a packer turns its footprint; turn the consumer with it.
+local function on_turned(event)
+  local machine = event.entity
+  if not (machine and machine.valid and machine.name == PACKER) then return end
+  local record = tracked()[script.register_on_object_destroyed(machine)]
+  if record and record.power.valid then
+    record.power.direction = machine.direction
+  else
+    attach_power(machine)
+  end
+end
+script.on_event(defines.events.on_player_rotated_entity, on_turned)
+script.on_event(defines.events.on_player_flipped_entity, on_turned)
+
 local BUILT_FILTER = { { filter = "name", name = PACKER } }
 for _, id in pairs({
   defines.events.on_built_entity,
@@ -127,7 +153,6 @@ end
 -- hidden consumers that no longer have a packer on their spot.
 local function rescan()
   storage.machines = {}
-  if not prototypes.entity[PACKER] then return end
   for _, surface in pairs(game.surfaces) do
     for _, power in pairs(surface.find_entities_filtered({ name = POWER })) do
       if not surface.find_entity(PACKER, power.position) then power.destroy() end
@@ -224,13 +249,6 @@ local function swap(entity, player)
     spill = false,
     raise_built = true,
   })
-
-  -- Unpack mode is plainly electric; make sure no "no power" switch-off from
-  -- pack mode carries over. (Pack mode is set up by attach_power via raise_built.)
-  if new_entity and new_entity.name == UNPACKER then
-    new_entity.disabled_by_script = false
-    new_entity.custom_status = nil
-  end
 
   hand_back(items, player, surface, position, force)
   return new_entity
