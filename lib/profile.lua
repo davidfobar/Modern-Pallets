@@ -8,7 +8,6 @@ M.DEFAULTS = {
   name = "vanilla",
   pallet_ingredients = { { "wood", 5 } },
   packing = {
-    type = "pallet_machine",
     graphics_from = { "electric-furnace" },
     recipe = {
       { "iron-plate", 10 },

@@ -18,8 +18,8 @@ local OTHER = { [PACKER] = UNPACKER, [UNPACKER] = PACKER }
 local FRAME = "pallets_mode_frame"
 local SWITCH = "pallets_mode_switch"
 
--- Without the pallet machine (the active profile packs in an assembler),
--- there is nothing for this script to do.
+-- Without the pallet machine (it couldn't be created), there is nothing for
+-- this script to do.
 if not prototypes.entity[PACKER] then return end
 
 ---------------------------------------------------------------------------

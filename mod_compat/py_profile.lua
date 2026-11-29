@@ -12,14 +12,8 @@ return {
     { "treated-wood", 5 },
   },
 
-  -- Which machine packs and unpacks.
-  --   type = "assembler":      an existing assembling machine, with a recipe
-  --                            set per item. Needs `machine = "<name>"`.
-  --   type = "pallet_machine": the dedicated pallet machine. It needs no
-  --                            recipe set, burns empty pallets as fuel while
-  --                            packing, and needs electricity.
+  -- The pallet machine, which packs and unpacks.
   packing = {
-    type = "pallet_machine",
     -- Furnace the pallet machine borrows its sounds, health and
     -- remnants from (first that exists). Its size and graphics are the
     -- pallet machine's own.

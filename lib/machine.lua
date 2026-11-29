@@ -1,8 +1,7 @@
--- The dedicated pallet machine: one building with two modes. Used when the
--- active profile sets packing.type = "pallet_machine" (the vanilla default in
--- lib/profile.lua, and the Pyanodons profile in mod_compat/); the profile
--- also picks which furnace it borrows its sounds, health and remnants from,
--- and its build recipe. The icon is the mod's own
+-- The pallet machine: one building with two modes, which packs and unpacks
+-- every pallet. The active profile (lib/profile.lua, mod_compat/) picks which
+-- furnace it borrows its sounds, health and remnants from, and its build
+-- recipe. The icon is the mod's own
 -- (graphics/icons/pallet-machine.png, from blender/render_icon.py).
 --
 -- The machine is 3x6 tiles facing north (6x3 facing east/west) and can be
@@ -36,7 +35,6 @@ M.UNPACKER = constants.UNPACKER
 M.POWER = constants.POWER
 M.PACK_CATEGORY = "pallet-pack"
 M.UNPACK_CATEGORY = "pallet-unpack"
-M.CRAFTING_SPEED = 1
 
 local FUEL_CATEGORY = "pallet-fuel"
 local ENERGY_WATTS = constants.ENERGY_WATTS
@@ -161,7 +159,7 @@ local function make_entity(base, name, categories, result_slots)
   e.circuit_connector = circuit_connector()
   e.circuit_wire_max_distance = e.circuit_wire_max_distance or 9
   e.crafting_categories = categories
-  e.crafting_speed = M.CRAFTING_SPEED
+  e.crafting_speed = 1 -- so recipe times are real seconds
   e.source_inventory_size = 1
   e.result_inventory_size = result_slots
   e.module_slots = 0

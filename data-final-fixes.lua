@@ -24,49 +24,10 @@ local unpack_extras = profile_lib.unpack_results(profile.unpack_returns)
 local base_wagon = data.raw["cargo-wagon"]["cargo-wagon"]
 local WAGON_SLOTS = base_wagon and base_wagon.inventory_size or 40
 
----------------------------------------------------------------------------
--- Packing machine
---
--- "pallet_machine": the dedicated pallet machine (lib/machine.lua), a furnace
---                   that needs no recipe set and burns empty pallets as fuel.
--- "assembler":      an existing assembling machine gets the "pallet-packing"
---                   category, and a recipe is set per item.
----------------------------------------------------------------------------
-
-local uses_pallet_machine = profile.packing.type == "pallet_machine"
-local speed, pack_category, unpack_category, machine_name
-
-if uses_pallet_machine then
-  -- Create the dedicated pallet machine. The packer gets one output slot per
-  -- filled pallet in a wagon. The unpacker needs one output slot per stack of
-  -- goods plus one per kind of extra return.
-  if not pallet_machine.create(profile.packing, PACK_SECONDS, WAGON_SLOTS, STACKS + #unpack_extras) then return end
-  speed = pallet_machine.CRAFTING_SPEED
-  pack_category = pallet_machine.PACK_CATEGORY
-  unpack_category = pallet_machine.UNPACK_CATEGORY
-  machine_name = pallet_machine.PACKER
-else
-  machine_name = profile.packing.machine
-  local machine = data.raw["assembling-machine"][machine_name]
-  if not machine then
-    log("[pallets] packing machine '" .. tostring(machine_name) .. "' not found; no pallets generated")
-    return
-  end
-  -- Only this machine gets the category; the character never does, so
-  -- packing and unpacking can't be done by hand.
-  data:extend({ { type = "recipe-category", name = "pallet-packing" } })
-  machine.crafting_categories = machine.crafting_categories or {}
-  local has_category = false
-  for _, category in pairs(machine.crafting_categories) do
-    if category == "pallet-packing" then has_category = true end
-  end
-  if not has_category then
-    table.insert(machine.crafting_categories, "pallet-packing")
-  end
-  speed = machine.crafting_speed or 1
-  pack_category = "pallet-packing"
-  unpack_category = "pallet-packing"
-end
+-- The pallet machine (lib/machine.lua). The packer gets one output slot per
+-- filled pallet in a wagon. The unpacker needs one output slot per stack of
+-- goods plus one per kind of extra return.
+if not pallet_machine.create(profile.packing, PACK_SECONDS, WAGON_SLOTS, STACKS + #unpack_extras) then return end
 
 -- What an empty pallet is made from. Falls back to the vanilla default if
 -- none of the profile's ingredients exist.
@@ -108,11 +69,6 @@ data:extend({
     auto_recycle = false,
   },
 })
-
--- Scale recipe times so the real time on the packing machine is exactly
--- 10s / 5s, without touching the machine's own speed.
-local pack_energy = PACK_SECONDS * speed
-local unpack_energy = UNPACK_SECONDS * speed
 
 -- Unpack recipes let inserters fill the machine's input with up to a cargo
 -- wagon's worth of filled pallets plus a few spare, so a train can unload
@@ -177,26 +133,21 @@ for _, item in pairs(eligibility.eligible_items(STACKS)) do
 
   -- The pallet machine burns the empty pallet as fuel, so the goods are the
   -- only ingredient (furnaces need a single item ingredient).
-  local pack_ingredients = {
-    { type = "item", name = name, amount = count, ignored_by_stats = count },
-  }
-  if not uses_pallet_machine then
-    table.insert(pack_ingredients, 1, { type = "item", name = "pallet", amount = 1 })
-  end
-
   new_prototypes[#new_prototypes + 1] = apply_common({
     type = "recipe",
     name = "pallet-pack-" .. name,
     localised_name = { "recipe-name.pallet-pack", count_str, item_ln },
-    localised_description = uses_pallet_machine and { "recipe-description.pallet-pack-machine" } or nil,
+    localised_description = { "recipe-description.pallet-pack-machine" },
     subgroup = "pallets-packing",
     order = order,
-    energy_required = pack_energy,
-    ingredients = pack_ingredients,
+    energy_required = PACK_SECONDS,
+    ingredients = {
+      { type = "item", name = name, amount = count, ignored_by_stats = count },
+    },
     results = {
       { type = "item", name = filled_name, amount = 1 },
     },
-  }, pack_category)
+  }, pallet_machine.PACK_CATEGORY)
 
   local unpack_results = {
     { type = "item", name = name, amount = count, ignored_by_stats = count },
@@ -212,13 +163,13 @@ for _, item in pairs(eligibility.eligible_items(STACKS)) do
     icons = icons.unpack_recipe(item),
     subgroup = "pallets-unpacking",
     order = order,
-    energy_required = unpack_energy,
+    energy_required = UNPACK_SECONDS,
     overload_multiplier = unpack_overload,
     ingredients = {
       { type = "item", name = filled_name, amount = 1 },
     },
     results = unpack_results,
-  }, unpack_category)
+  }, pallet_machine.UNPACK_CATEGORY)
 
   new_recipe_names[#new_recipe_names + 1] = "pallet-pack-" .. name
   new_recipe_names[#new_recipe_names + 1] = "pallet-unpack-" .. name
@@ -228,8 +179,7 @@ if #new_prototypes > 0 then
   data:extend(new_prototypes)
 end
 
-log("[pallets] packing machine: " .. machine_name .. " (speed " .. speed .. "), "
-  .. (#new_recipe_names / 2) .. " items palletized")
+log("[pallets] " .. (#new_recipe_names / 2) .. " items palletized")
 
 ---------------------------------------------------------------------------
 -- Unlocks: the "Pallets" technology (the profile's `research`) unlocks the
@@ -265,10 +215,7 @@ for _, entry in pairs(research.ingredients or {}) do
   end
 end
 
--- Visible unlocks: the empty pallet and its deconstruction, plus the pallet
--- machine when used.
-local visible_unlocks = { "pallet", "pallet-deconstruction" }
-if uses_pallet_machine then visible_unlocks[#visible_unlocks + 1] = pallet_machine.PACKER end
+local visible_unlocks = { "pallet", "pallet-deconstruction", pallet_machine.PACKER }
 
 if #unit_ingredients > 0 then
   local effects = {}
