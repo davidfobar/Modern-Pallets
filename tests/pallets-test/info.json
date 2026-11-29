@@ -1,0 +1,8 @@
+{
+    "name": "pallets-test",
+    "version": "0.0.1",
+    "title": "Pallets regression tests",
+    "author": "dave",
+    "factorio_version": "2.1",
+    "dependencies": ["pallets"]
+}
