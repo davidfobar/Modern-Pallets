@@ -7,12 +7,35 @@ local M = {}
 M.DEFAULTS = {
   name = "vanilla",
   pallet_ingredients = { { "wood", 5 } },
-  packing = { type = "assembler", machine = "assembling-machine-1" },
-  unlock_with = nil, -- nil: the packing machine (assembler) itself
+  packing = {
+    type = "pallet_machine",
+    graphics_from = { "electric-furnace" },
+    recipe = {
+      { "iron-plate", 10 },
+      { "iron-gear-wheel", 5 },
+      { "electronic-circuit", 3 },
+      { "wood", 10 },
+    },
+  },
+  -- The "Pallets" technology, which unlocks the empty pallet, the pallet
+  -- machine and every pack/unpack recipe. Prerequisites and science packs
+  -- that don't exist are skipped; with no science packs left, everything is
+  -- enabled from the start instead.
+  research = {
+    prerequisites = { "production-science-pack" },
+    count = 250,
+    time = 30,
+    ingredients = {
+      { "automation-science-pack", 1 },
+      { "logistic-science-pack", 1 },
+      { "chemical-science-pack", 1 },
+      { "production-science-pack", 1 },
+    },
+  },
   unpack_returns = { { name = "pallet", amount = 1 } },
 }
 
-local KNOWN = { only_with_mods = true, pallet_ingredients = true, packing = true, unlock_with = true, unpack_returns = true }
+local KNOWN = { only_with_mods = true, pallet_ingredients = true, packing = true, research = true, unpack_returns = true }
 
 local function applies(profile)
   for _, mod_name in pairs(profile.only_with_mods or {}) do

@@ -9,7 +9,9 @@ The first renders a 576 px Cycles image (the .blend is not saved). The
 second clips the shadow catcher's faint haze, centres the picture, adds the
 pallet icon (graphics/icons/pallet.png) in the empty lower-left corner and
 writes thumbnail.png at 144 px. Rerun the second step after changing the
-icon.
+icon. It also writes the Pallets technology icon
+(graphics/technology/pallets.png, 256 px): the same picture without the
+pallet icon, which is too small to scale up that far.
 
 The view is a 3/4 perspective of the dock turned as in the east sprite (canopy
 at the back), with the sun raised to 60 degrees so the lamp posts' shadows
@@ -29,6 +31,8 @@ THUMB = 144
 MOD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(MOD_DIR, "thumbnail.png")
 ICON = os.path.join(MOD_DIR, "graphics", "icons", "pallet.png")
+TECH_OUT = os.path.join(MOD_DIR, "graphics", "technology", "pallets.png")
+TECH_SIZE = 256
 ICON_MARGIN = 4  # px from the thumbnail's edges
 ICON_GAP = 3     # px of clear space between the icon and the dock or its shadow
 
@@ -104,6 +108,10 @@ def post(src):
     add_icon(thumb)
     thumb.save(OUT, optimize=True)
     print("wrote", os.path.normpath(OUT))
+
+    os.makedirs(os.path.dirname(TECH_OUT), exist_ok=True)
+    square.resize((TECH_SIZE, TECH_SIZE), Image.LANCZOS).save(TECH_OUT, optimize=True)
+    print("wrote", os.path.normpath(TECH_OUT))
 
 
 def add_icon(thumb):

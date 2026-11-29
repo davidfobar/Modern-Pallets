@@ -1,6 +1,7 @@
 -- The dedicated pallet machine: one building with two modes. Used when the
--- active profile sets packing.type = "pallet_machine" (see mod_compat/); the
--- profile also picks which furnace it borrows its icon, sounds, health and
+-- active profile sets packing.type = "pallet_machine" (the vanilla default in
+-- lib/profile.lua, and the Pyanodons profile in mod_compat/); the profile
+-- also picks which furnace it borrows its icon, sounds, health and
 -- remnants from, and its build recipe.
 --
 -- The machine is 3x6 tiles facing north (6x3 facing east/west) and can be

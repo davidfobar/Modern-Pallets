@@ -33,8 +33,18 @@ return {
     },
   },
 
-  -- Pallet recipes unlock with the technology that unlocks this machine.
-  unlock_with = "automated-factory-mk01",
+  -- The "Pallets" technology: right after Logistic science, costed like the
+  -- other technologies there (Toolbelt, Research speed 1).
+  research = {
+    prerequisites = { "logistic-science-pack" },
+    count = 160,
+    time = 60,
+    ingredients = {
+      { "logistic-science-pack", 1 },
+      { "py-science-pack-1", 2 },
+      { "automation-science-pack", 3 },
+    },
+  },
 
   -- What comes back on top of the goods when a pallet is unpacked:
   -- { name, amount, roll = { from, to } }. Each unpack makes one random roll

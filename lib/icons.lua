@@ -60,15 +60,32 @@ function M.filled_pallet(item)
   return icons
 end
 
---- Icons for an unpack recipe: the filled pallet plus a small down-right arrow.
-function M.unpack_recipe(item)
-  local icons = M.filled_pallet(item)
-  icons[#icons + 1] = {
+local function arrow()
+  return {
     icon = ARROW_ICON,
     icon_size = 64,
     scale = 0.2,
     shift = { -10, -10 },
   }
+end
+
+--- Icons for an unpack recipe: the filled pallet plus a small down-right arrow.
+function M.unpack_recipe(item)
+  local icons = M.filled_pallet(item)
+  icons[#icons + 1] = arrow()
+  return icons
+end
+
+--- Icons for the pallet deconstruction recipe: the empty pallet, the arrow,
+--- and what it breaks down into (`material`, an item prototype) small in the
+--- lower-right corner.
+function M.deconstruct_recipe(material)
+  local icons = { { icon = M.PALLET_ICON, icon_size = 64 }, arrow() }
+  if material then
+    for _, layer in pairs(transformed_layers(material, 0.4, { 8, 8 })) do
+      icons[#icons + 1] = layer
+    end
+  end
   return icons
 end
 

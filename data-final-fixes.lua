@@ -83,6 +83,32 @@ data.raw.recipe["pallet"].ingredients = pallet_ingredients
 data.raw.recipe["pallet"].subgroup = "pallets-empty"
 data.raw.recipe["pallet"].order = "a[pallet]"
 
+-- Pallet deconstruction: breaks an empty pallet back into what it's made of.
+-- Handcrafted or made in any assembler ("crafting"). Never used to get those
+-- materials automatically while handcrafting something else.
+local deconstruct_results = {}
+for _, ingredient in pairs(pallet_ingredients) do
+  deconstruct_results[#deconstruct_results + 1] = { type = "item", name = ingredient.name, amount = ingredient.amount }
+end
+data:extend({
+  {
+    type = "recipe",
+    name = "pallet-deconstruction",
+    icons = icons.deconstruct_recipe(data.raw.item[pallet_ingredients[1].name]),
+    subgroup = "pallets-empty",
+    order = "a[pallet]-b[deconstruction]",
+    categories = { "crafting" },
+    energy_required = data.raw.recipe["pallet"].energy_required,
+    enabled = false,
+    ingredients = { { type = "item", name = "pallet", amount = 1 } },
+    results = deconstruct_results,
+    allow_decomposition = false,
+    allow_productivity = false,
+    allow_quality = false,
+    auto_recycle = false,
+  },
+})
+
 -- Scale recipe times so the real time on the packing machine is exactly
 -- 10s / 5s, without touching the machine's own speed.
 local pack_energy = PACK_SECONDS * speed
@@ -206,65 +232,68 @@ log("[pallets] packing machine: " .. machine_name .. " (speed " .. speed .. "), 
   .. (#new_recipe_names / 2) .. " items palletized")
 
 ---------------------------------------------------------------------------
--- Unlocks: with the tech that unlocks the profile's unlock_with machine
--- (default: the packing assembler itself).
+-- Unlocks: the "Pallets" technology (the profile's `research`) unlocks the
+-- empty pallet, the pallet machine and, hidden, every pack/unpack recipe.
 ---------------------------------------------------------------------------
 
-local unlock_anchor = profile.unlock_with or machine_name
+local research = profile.research or {}
 
--- Recipes that build the anchor machine: same name, or producing an item that places it.
-local function machine_recipes()
-  local placing_items = { [unlock_anchor] = true }
+local prerequisites = {}
+for _, name in pairs(research.prerequisites or {}) do
+  if data.raw.technology[name] then
+    prerequisites[#prerequisites + 1] = name
+  else
+    log("[pallets] research: prerequisite '" .. tostring(name) .. "' doesn't exist, skipped")
+  end
+end
+
+-- Science packs can be any item type (plain "item" in Factorio 2.1, "tool"
+-- in older versions and some mods), so look in all of them.
+local function item_exists(name)
   for item_type in pairs(defines.prototypes.item) do
-    for name, item in pairs(data.raw[item_type] or {}) do
-      if item.place_result == unlock_anchor then placing_items[name] = true end
-    end
+    if data.raw[item_type] and data.raw[item_type][name] then return true end
   end
-
-  local names = { [unlock_anchor] = true }
-  for recipe_name, recipe in pairs(data.raw.recipe) do
-    for _, result in pairs(recipe.results or {}) do
-      if result.type == "item" and placing_items[result.name] then
-        names[recipe_name] = true
-      end
-    end
-  end
-  return names
+  return false
 end
 
-local function find_unlock_tech()
-  local recipes = machine_recipes()
-  local tech_names = {}
-  for tech_name in pairs(data.raw.technology) do tech_names[#tech_names + 1] = tech_name end
-  table.sort(tech_names)
-
-  for _, tech_name in pairs(tech_names) do
-    local tech = data.raw.technology[tech_name]
-    if not tech.hidden then
-      for _, effect in pairs(tech.effects or {}) do
-        if effect.type == "unlock-recipe" and recipes[effect.recipe] then
-          return tech
-        end
-      end
-    end
+local unit_ingredients = {}
+for _, entry in pairs(research.ingredients or {}) do
+  if item_exists(entry[1]) then
+    unit_ingredients[#unit_ingredients + 1] = { entry[1], entry[2] or 1 }
+  else
+    log("[pallets] research: science pack '" .. tostring(entry[1]) .. "' doesn't exist, skipped")
   end
 end
 
-local tech = find_unlock_tech()
-
--- Visible unlocks: the empty pallet, plus the pallet machine when used.
-local visible_unlocks = { "pallet" }
+-- Visible unlocks: the empty pallet and its deconstruction, plus the pallet
+-- machine when used.
+local visible_unlocks = { "pallet", "pallet-deconstruction" }
 if uses_pallet_machine then visible_unlocks[#visible_unlocks + 1] = pallet_machine.PACKER end
 
-if tech then
-  tech.effects = tech.effects or {}
+if #unit_ingredients > 0 then
+  local effects = {}
   for _, recipe_name in pairs(visible_unlocks) do
-    table.insert(tech.effects, { type = "unlock-recipe", recipe = recipe_name })
+    effects[#effects + 1] = { type = "unlock-recipe", recipe = recipe_name }
   end
   for _, recipe_name in pairs(new_recipe_names) do
-    table.insert(tech.effects, { type = "unlock-recipe", recipe = recipe_name, hidden = true })
+    effects[#effects + 1] = { type = "unlock-recipe", recipe = recipe_name, hidden = true }
   end
-  log("[pallets] recipes unlocked by technology '" .. tech.name .. "'")
+  data:extend({
+    {
+      type = "technology",
+      name = "pallets",
+      icon = "__pallets__/graphics/technology/pallets.png",
+      icon_size = 256,
+      prerequisites = prerequisites,
+      unit = {
+        count = research.count or 100,
+        time = research.time or 30,
+        ingredients = unit_ingredients,
+      },
+      effects = effects,
+    },
+  })
+  log("[pallets] recipes unlocked by technology 'pallets' (after " .. table.concat(prerequisites, ", ") .. ")")
 else
   for _, recipe_name in pairs(visible_unlocks) do
     data.raw.recipe[recipe_name].enabled = true
@@ -272,5 +301,5 @@ else
   for _, recipe_name in pairs(new_recipe_names) do
     data.raw.recipe[recipe_name].enabled = true
   end
-  log("[pallets] no unlocking technology found; recipes enabled from the start")
+  log("[pallets] no science packs for the Pallets technology; recipes enabled from the start")
 end
