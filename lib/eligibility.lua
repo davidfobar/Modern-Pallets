@@ -30,8 +30,8 @@ end
 -- Everything any lab accepts counts as a science pack.
 local function collect_lab_inputs()
   local inputs = {}
-  for _, lab in pairs(data.raw.lab or {}) do
-    for _, name in pairs(lab.inputs or {}) do
+  for _, lab in pairs(data.raw.lab) do
+    for _, name in pairs(lab.inputs) do
       inputs[name] = true
     end
   end
@@ -49,11 +49,6 @@ local function spoils(item)
     or item.spoil_to_trigger_result ~= nil
 end
 
-local function excluded_name(name)
-  return name == "pallet"
-    or name:find("^pallet%-of%-") ~= nil
-end
-
 --- Returns a sorted list of item prototypes that should get a pallet holding
 --- `stacks` full stacks.
 function M.eligible_items(stacks)
@@ -63,20 +58,18 @@ function M.eligible_items(stacks)
   local result = {}
 
   for _, item_type in pairs(ITEM_TYPES) do
-    for name, item in pairs(data.raw[item_type] or {}) do
-      local stack_size = item.stack_size or 1
-      local eligible = not lab_inputs[name]
+    for name, item in pairs(data.raw[item_type]) do
+      local eligible = name ~= "pallet"
+        and not lab_inputs[name]
         and not item.hidden
         and not item.parameter
         and group_of(item) ~= "other"
         and not has_flag(item.flags, "not-stackable")
-        and stack_size > 1
+        and item.stack_size > 1
         and not is_set(item.place_result)
         and not is_set(item.place_as_equipment_result)
         and not spoils(item)
-        and (item.icon ~= nil or item.icons ~= nil)
-        and not excluded_name(name)
-        and stacks * stack_size <= MAX_RECIPE_AMOUNT
+        and stacks * item.stack_size <= MAX_RECIPE_AMOUNT
 
       if eligible and blacklist.blocks(blocked, item, item_type) then
         eligible = false
